@@ -53,6 +53,51 @@ def separar_videos(filas: list[dict], archivo: Path, *, escalera_prueba: str | N
     return entrenamiento, prueba
 
 
+
+def separar_videos_para_piloto(filas: list[dict], archivo: Path,
+                               *, semilla: int = 42) -> tuple[set[str], set[str]]:
+    """Reserva ~20% de los videos; requiere las cuatro posturas en ambos conjuntos.
+
+    Solo utiliza etiquetas humanas válidas. Mantiene un archivo de prueba
+    reproducible, y nunca coloca cuadros del mismo video en ambos conjuntos.
+    """
+    grupos_clase = {c: {f['video_origen'] for f in filas if f.get('postura') == c}
+                    for c in CLASES}
+    sin_cobertura = {c: len(v) for c, v in grupos_clase.items() if len(v) < 2}
+    if sin_cobertura:
+        raise ValueError('No hay por lo menos dos videos por postura: '
+                         + str(sin_cobertura) + '. Necesitamos etiquetar más videos.')
+    archivo = Path(archivo)
+    if archivo.exists():
+        train, prueba = separar_videos(filas, archivo, semilla=semilla)
+        clases_train = {f['postura'] for f in filas if f['video_origen'] in train}
+        clases_test = {f['postura'] for f in filas if f['video_origen'] in prueba}
+        if not set(CLASES).issubset(clases_train) or not set(CLASES).issubset(clases_test):
+            raise ValueError(f'El archivo {archivo} no deja las cuatro clases en train y test. '
+                             'No lo borres si ya lo utilizaste para evaluación; '
+                             'crea otra partición de prueba solo para un piloto nuevo.')
+        return train, prueba
+    videos = sorted({f['video_origen'] for f in filas})
+    rng = np.random.default_rng(semilla)
+    n = max(1, math.ceil(len(videos) * 0.20))
+    for _ in range(5000):
+        prueba = set(rng.choice(videos, size=n, replace=False).tolist())
+        train = set(videos) - prueba
+        if all(grupos_clase[c] & prueba and grupos_clase[c] & train for c in CLASES):
+            archivo.parent.mkdir(parents=True, exist_ok=True)
+            archivo.write_text('\n'.join(sorted(prueba)) + '\n', encoding='utf-8')
+            return train, prueba
+    raise ValueError('No se pudo formar train/test con las cuatro posturas en videos distintos. '
+                     'Añade videos o ejemplos de las posturas minoritarias.')
+
+
+def seleccionar_etiquetas_validas(filas: list[dict]) -> list[dict]:
+    """Solo personas con una de las cuatro posturas humanas; ignora falsos positivos."""
+    return [f for f in filas if f.get('tipo_fila') == 'persona'
+            and (f.get('postura') or '').strip() in CLASES
+            and '[FALSO_POSITIVO]' not in (f.get('notas') or '')]
+
+
 def _variante_frame(frame: np.ndarray, variante: str) -> np.ndarray:
     if variante == 'original':
         return frame
@@ -120,15 +165,32 @@ def construir_muestras(filas, fotogramas: Path, *, variante: str, clips_prueba: 
 
 def ejecutar_entrenamiento(*, etiquetas: Path, fotogramas: Path, clips_prueba: Path,
                            escalera_prueba: str | None, variante: str, salida: Path,
-                           semilla: int = 42) -> dict:
+                           semilla: int = 42, solo_etiquetadas: bool = False) -> dict:
     filas = leer_etiquetas(etiquetas)
     if not filas:
         raise ValueError('etiquetas.csv está vacío; necesita datos reales')
-    sin_postura = sum(1 for f in filas if f['tipo_fila'] == 'persona' and not f['postura'].strip())
-    if sin_postura:
-        raise ValueError(f'Faltan {sin_postura} etiquetas de postura. Completa el CSV antes de entrenar.')
-    train, prueba = separar_videos(filas, clips_prueba, escalera_prueba=escalera_prueba, semilla=semilla)
-    X, y, grupos, conteos = construir_muestras(filas, fotogramas, variante=variante,
+    sin_postura = sum(1 for f in filas if f['tipo_fila'] == 'persona'
+                      and not (f.get('postura') or '').strip()
+                      and '[FALSO_POSITIVO]' not in (f.get('notas') or ''))
+    if sin_postura and not solo_etiquetadas:
+        raise ValueError(f'Faltan {sin_postura} etiquetas de postura. '
+                         'Para una prueba piloto usa --solo-etiquetadas.')
+    if solo_etiquetadas:
+        filas_entrenables = seleccionar_etiquetas_validas(filas)
+        clases = {f['postura'] for f in filas_entrenables}
+        if clases != set(CLASES):
+            raise ValueError('Faltan posturas etiquetadas para la prueba piloto: '
+                             + str(sorted(set(CLASES) - clases)))
+        if escalera_prueba:
+            raise ValueError('--solo-etiquetadas no admite --escalera-prueba; '
+                             'usa --clips-prueba para guardar una reserva por video.')
+        train, prueba = separar_videos_para_piloto(filas_entrenables, clips_prueba, semilla=semilla)
+        filas_modelo = filas_entrenables
+    else:
+        train, prueba = separar_videos(filas, clips_prueba,
+                                      escalera_prueba=escalera_prueba, semilla=semilla)
+        filas_modelo = filas
+    X, y, grupos, conteos = construir_muestras(filas_modelo, fotogramas, variante=variante,
                                                clips_prueba=prueba)
     modelo, registro = entrenar(X, y, grupos)
     salida = Path(salida)
@@ -142,7 +204,10 @@ def ejecutar_entrenamiento(*, etiquetas: Path, fotogramas: Path, clips_prueba: P
         'clips_prueba': str(clips_prueba),
         'etiquetas_origen': str(etiquetas),
         'fotogramas_origen': str(fotogramas),
-        'filas_etiquetadas_total': sum(f['tipo_fila'] == 'persona' for f in filas),
+        'filas_etiquetadas_total': len(seleccionar_etiquetas_validas(filas)),
+        'piloto_solo_etiquetadas': solo_etiquetadas,
+        'advertencia': ('Modelo experimental: verificar cobertura y métricas de las '
+                        'clases minoritarias. No es validación final.' if solo_etiquetadas else None),
         'filas_no_se_ve_excluidas': conteos.get('no_se_ve_excluida', 0),
         'filas_sin_clase_valida_excluidas': conteos.get('sin_etiqueta_valida', 0),
         'filas_originales_entrenamiento': conteos.get('filas_originales_train', 0),
@@ -164,11 +229,14 @@ def main(argv=None):
     parser.add_argument('--variante', choices=('original', 'restaurada'), default='original')
     parser.add_argument('--salida', type=Path, default=Path('runs/imagen/postura_svm.joblib'))
     parser.add_argument('--semilla', type=int, default=42)
+    parser.add_argument('--solo-etiquetadas', action='store_true',
+                        help='Piloto: usar solo posturas humanas válidas sin exigir completar todo el CSV')
     args = parser.parse_args(argv)
     try:
         resultado = ejecutar_entrenamiento(etiquetas=args.etiquetas, fotogramas=args.fotogramas,
               clips_prueba=args.clips_prueba, escalera_prueba=args.escalera_prueba,
-              variante=args.variante, salida=args.salida, semilla=args.semilla)
+              variante=args.variante, salida=args.salida, semilla=args.semilla,
+              solo_etiquetadas=args.solo_etiquetadas)
     except (FileNotFoundError, ValueError, OSError) as error:
         parser.exit(2, f'Error: {error}\n')
     print(json.dumps(resultado, ensure_ascii=False, indent=2))

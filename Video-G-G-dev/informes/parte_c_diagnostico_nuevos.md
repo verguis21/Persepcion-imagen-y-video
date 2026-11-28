@@ -76,23 +76,23 @@ Este reporte NO es una medición de precisión; no contiene etiquetas predichas.
 
 - Fotogramas en CSV: **2277**.
 - Filas de personas: **5578**.
-- Detecciones marcadas como falso positivo (excluidas de postura): **11**.
-- Personas con campos pendientes: **5567**.
+- Detecciones marcadas como falso positivo (excluidas de postura): **13**.
+- Personas con campos pendientes: **5565**.
 - Fotogramas sin conteos humanos: **2277**.
 - Videos originales del CSV: **61**.
 
 | Postura | Personas etiquetadas | Videos de origen distintos |
 |---|---:|---:|
-| erguida | 187 | 58 |
-| inclinada | 39 | 21 |
-| agachada_o_sentada | 6 | 4 |
-| horizontal | 1 | 1 |
+| erguida | 442 | 61 |
+| inclinada | 92 | 29 |
+| agachada_o_sentada | 12 | 5 |
+| horizontal | 3 | 2 |
 | no_se_ve (excluida del SVM) | 0 | — |
 
 - Fotogramas faltantes: **0**.
 - Problemas de validación: **0**.
 - Cumple requisitos mínimos para entrenar: **NO**.
-- Cobertura recomendable (cada postura en dos videos): **NO**.
+- Cobertura recomendable (cada postura en dos videos): **SÍ**.
 
 ## Próximos pasos
 
