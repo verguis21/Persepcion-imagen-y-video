@@ -110,3 +110,9 @@ La revisión de los 14 fotogramas candidatos con menor nitidez relativa por clip
 ```
 
 El comando de consolidación requiere una ruta de salida nueva. Para incorporar una revisión posterior, indicar otro destino y usar ese CSV en el entrenamiento y la evaluación.
+
+### Comprobación de variantes para celular en mano
+
+Se reprocesaron 11 fotogramas de cinco grabaciones de la reserva piloto. Contenían ocho referencias positivas de dos grabaciones y cinco negativas. Las variantes original, adaptativa, CLAHE, gamma y restauración normal emparejaron las 13 personas y recuperaron cero celulares en mano. La restauración normal no se activó en esos fotogramas. Al forzar reducción de ruido y enfoque se aplicaron ambas operaciones a los 11 fotogramas. El resultado siguió siendo cero aciertos y apareció un falso positivo.
+
+Se conserva la configuración del detector. El experimento y su resultado están en `runs/imagen/piloto_integral/comparar_celular.py` y `runs/imagen/piloto_integral/comparacion_celular_variantes.json`. Para comprobar el problema en una reserva independiente hacen falta tomas nuevas con un celular claramente visible y controles con las manos vacías u objetos distintos, repartidos entre grabaciones. El resultado actual describe un fallo del detector en esta muestra.
