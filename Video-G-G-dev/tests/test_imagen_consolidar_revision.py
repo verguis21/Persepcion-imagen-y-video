@@ -30,3 +30,8 @@ def test_auditoria_exige_respuestas_independientes_y_suficientes():
     assert acuerdo_postura(base, respuestas)['cumple_plan']
     respuestas[-1]['postura'] = ''
     assert not acuerdo_postura(base, respuestas)['cumple_plan']
+    respuestas[-1]['notas'] = '[FALSO_POSITIVO]'
+    resultado = acuerdo_postura(base, respuestas)
+    assert resultado['respondidas'] == 40
+    assert resultado['coincidencias'] == 32
+    assert resultado['cumple_plan']

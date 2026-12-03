@@ -77,6 +77,8 @@ En `datos_nuevos_c/revision_pendiente/` hay una muestra de 40 fotogramas y 61 ca
 
 `auditoria_postura_40.csv` contiene 40 filas de entrenamiento de 25 grabaciones. Las respuestas de postura, las notas y las demás etiquetas se ocultaron. Una segunda persona puede completar esta copia y se compararán las respuestas con las filas correspondientes de `etiquetas_revision_ampliada.csv`. La muestra incluye las posturas minoritarias y sirve para revisar el acuerdo en las definiciones.
 
+Para corroborar, abrir el etiquetador rápido en `http://127.0.0.1:8766/` en la computadora donde se ejecuta. Evaluar únicamente a la persona del recuadro rojo. Cada clic guarda la respuesta y pasa a la siguiente fila. Usar «Persona real: postura no visible» si el recuadro sí corresponde a una persona pero la postura queda oculta. Usar «Falso positivo» si el recuadro no contiene una persona. La corroboración termina al llegar a 40 de 40.
+
 Desde `Video-G-G-dev`, estos comandos abren las copias de trabajo en los etiquetadores locales. Cada comando imprime la dirección que debe abrirse en el navegador.
 
 ```powershell
@@ -148,3 +150,10 @@ Al recibir las ramas definitivas de A y B, contrastar su código con el que ya e
 | App móvil | Contrato JSON de Imagen y rutas locales que permiten probar el backend. | Definir Android y/o iOS y decidir si basta una web instalable. Compartir la API con el panel y probar permisos de cámara, captura, pérdida de conexión, reintentos y acceso a evidencias desde un dispositivo. |
 
 La primera entrega web puede ser un piloto privado. La capacidad de inferencia en vivo se debe medir tras integrar, porque la corrida actual de Imagen procesa clips y tarda aproximadamente 0,9 s por fotograma en esta máquina. El tipo de cliente móvil y el destino web se deciden con el entorno y los requisitos de la entrega.
+
+### Recorrido propuesto para la presentación
+
+1. Abrir el laboratorio local y elegir un clip corto de demostración.
+2. Mostrar el fotograma original y la evidencia anotada lado a lado. Seleccionar un instante con una postura reconocible o con contacto visible con el pasamanos.
+3. Revisar el resumen del clip y descargar el JSON. Abrir las métricas para explicar un acierto y un fallo de la muestra.
+4. Presentar la captura desde el teléfono y la consulta de alertas cuando el cliente móvil y el flujo integrado estén verificados.

@@ -6,6 +6,7 @@ import csv
 import json
 from pathlib import Path
 
+from scripts.imagen_etiquetar_rapido import es_falso_positivo
 from scripts.imagen_etiquetar_web import POSTURAS, aplicar_etiquetas, leer_csv_crudo
 from scripts.imagen_preparar_etiquetado import COLUMNAS
 
@@ -58,7 +59,9 @@ def acuerdo_postura(base, revision):
         if postura and postura not in POSTURAS:
             raise ValueError(f'Postura inválida en la auditoría: {postura!r}')
         total += 1
-        if postura:
+        if es_falso_positivo(respuesta):
+            comparables += 1
+        elif postura:
             comparables += 1
             coincidencias += postura == original['postura']
     acuerdo = coincidencias / comparables if comparables else None
