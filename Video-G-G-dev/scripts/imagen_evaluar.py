@@ -352,6 +352,9 @@ def ejecutar_evaluacion(*, etiquetas: Path, clips: Path, clips_prueba: Path,
         usados = set(config.get('videos_entrenamiento', []))
         if usados & test_videos:
             raise ValueError('Fuga de datos: un video de prueba figura en el registro de entrenamiento')
+        grupos = config.get('grupo_por_video', {})
+        if {grupos.get(v, v) for v in usados} & {grupos.get(v, v) for v in test_videos}:
+            raise ValueError('Fuga de datos: una copia de la misma grabación aparece en entrenamiento y prueba')
     if analizar_clip is None:
         # No importar en cabecera: al ejecutarse carga YOLO real.
         from app.modulo_imagen.evidencia import evidencia_de_clip

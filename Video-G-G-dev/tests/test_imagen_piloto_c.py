@@ -1,6 +1,8 @@
 """Validación de la selección de etiquetas y split por videos para un piloto."""
 import pytest
-from scripts.imagen_entrenar_postura import seleccionar_etiquetas_validas, separar_videos_para_piloto
+from scripts.imagen_entrenar_postura import (
+    agrupar_grabaciones, seleccionar_etiquetas_validas, separar_videos_para_piloto,
+)
 from app.modulo_imagen.clasificador_postura import CLASES
 
 
@@ -33,3 +35,21 @@ def test_piloto_no_finge_dos_videos_para_clase_rara(tmp_path):
              for i in range(5) for c in CLASES if c != 'horizontal' or i == 1]
     with pytest.raises(ValueError, match='dos videos'):
         separar_videos_para_piloto(filas, tmp_path/'split.txt')
+
+
+def test_copias_exactas_comparten_particion_y_rechazan_reserva_anterior(tmp_path):
+    nombres = ('a', 'copia_de_a', 'b', 'c')
+    filas = [{'video_origen': nombre, 'postura': clase} for nombre in nombres for clase in CLASES]
+    for nombre in nombres:
+        contenido = b'a' if nombre == 'copia_de_a' else nombre.encode()
+        (tmp_path / f'{nombre}.mp4').write_bytes(contenido)
+    grupos = agrupar_grabaciones(filas, tmp_path)
+    assert grupos['a'] == grupos['copia_de_a']
+
+    reserva = tmp_path / 'reserva.txt'
+    train, prueba = separar_videos_para_piloto(filas, reserva, grupos_origen=grupos)
+    assert {grupos[v] for v in train}.isdisjoint({grupos[v] for v in prueba})
+
+    reserva.write_text('copia_de_a\n', encoding='utf-8')
+    with pytest.raises(ValueError, match='reparte copias'):
+        separar_videos_para_piloto(filas, reserva, grupos_origen=grupos)

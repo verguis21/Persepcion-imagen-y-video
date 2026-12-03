@@ -8,6 +8,7 @@ No usa YOLO en el entrenamiento; solo las cajas ya registradas en el CSV.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 from collections import Counter
@@ -19,7 +20,25 @@ import numpy as np
 
 from app.modulo_imagen.clasificador_postura import CLASES, entrenar
 from app.modulo_imagen.descriptores import recorte_persona, vector_hog_lbp
-from scripts.imagen_preparar_etiquetado import leer_etiquetas
+from scripts.imagen_preparar_etiquetado import EXTENSIONES_VIDEO, leer_etiquetas
+
+
+def agrupar_grabaciones(filas: list[dict], directorio: Path) -> dict[str, str]:
+    """Identifica copias exactas a partir de los originales del CSV."""
+    originales = {}
+    for ruta in sorted(directorio.rglob('*')):
+        if ruta.is_file() and ruta.suffix.lower() in EXTENSIONES_VIDEO:
+            if ruta.stem in originales:
+                raise ValueError(f'Nombre de video original ambiguo: {ruta.stem}')
+            originales[ruta.stem] = ruta
+    digest_a_grupo, grupos = {}, {}
+    for nombre in sorted({f['video_origen'] for f in filas if f.get('video_origen')}):
+        if nombre not in originales:
+            raise ValueError(f'No se encontró el video original para verificar copias: {nombre}')
+        with originales[nombre].open('rb') as archivo:
+            digest = hashlib.file_digest(archivo, 'sha256').hexdigest()
+        grupos[nombre] = digest_a_grupo.setdefault(digest, nombre)
+    return grupos
 
 
 def separar_videos(filas: list[dict], archivo: Path, *, escalera_prueba: str | None = None,
@@ -55,13 +74,16 @@ def separar_videos(filas: list[dict], archivo: Path, *, escalera_prueba: str | N
 
 
 def separar_videos_para_piloto(filas: list[dict], archivo: Path,
-                               *, semilla: int = 42) -> tuple[set[str], set[str]]:
+                               *, semilla: int = 42,
+                               grupos_origen: dict[str, str] | None = None) -> tuple[set[str], set[str]]:
     """Reserva ~20% de los videos; requiere las cuatro posturas en ambos conjuntos.
 
     Solo utiliza etiquetas humanas válidas. Mantiene un archivo de prueba
     reproducible, y nunca coloca cuadros del mismo video en ambos conjuntos.
     """
-    grupos_clase = {c: {f['video_origen'] for f in filas if f.get('postura') == c}
+    videos = sorted({f['video_origen'] for f in filas})
+    grupos_origen = grupos_origen or {v: v for v in videos}
+    grupos_clase = {c: {grupos_origen[f['video_origen']] for f in filas if f.get('postura') == c}
                     for c in CLASES}
     sin_cobertura = {c: len(v) for c, v in grupos_clase.items() if len(v) < 2}
     if sin_cobertura:
@@ -70,6 +92,9 @@ def separar_videos_para_piloto(filas: list[dict], archivo: Path,
     archivo = Path(archivo)
     if archivo.exists():
         train, prueba = separar_videos(filas, archivo, semilla=semilla)
+        if {grupos_origen[v] for v in train} & {grupos_origen[v] for v in prueba}:
+            raise ValueError('La reserva existente reparte copias de la misma grabación. '
+                             'Usa un archivo de prueba nuevo para este piloto.')
         clases_train = {f['postura'] for f in filas if f['video_origen'] in train}
         clases_test = {f['postura'] for f in filas if f['video_origen'] in prueba}
         if not set(CLASES).issubset(clases_train) or not set(CLASES).issubset(clases_test):
@@ -77,13 +102,14 @@ def separar_videos_para_piloto(filas: list[dict], archivo: Path,
                              'No lo borres si ya lo utilizaste para evaluación; '
                              'crea otra partición de prueba solo para un piloto nuevo.')
         return train, prueba
-    videos = sorted({f['video_origen'] for f in filas})
+    grupos = sorted({grupos_origen[v] for v in videos})
     rng = np.random.default_rng(semilla)
-    n = max(1, math.ceil(len(videos) * 0.20))
+    n = max(1, math.ceil(len(grupos) * 0.20))
     for _ in range(5000):
-        prueba = set(rng.choice(videos, size=n, replace=False).tolist())
-        train = set(videos) - prueba
-        if all(grupos_clase[c] & prueba and grupos_clase[c] & train for c in CLASES):
+        reserva = set(rng.choice(grupos, size=n, replace=False).tolist())
+        if all(g & reserva and g - reserva for g in grupos_clase.values()):
+            prueba = {v for v in videos if grupos_origen[v] in reserva}
+            train = set(videos) - prueba
             archivo.parent.mkdir(parents=True, exist_ok=True)
             archivo.write_text('\n'.join(sorted(prueba)) + '\n', encoding='utf-8')
             return train, prueba
@@ -165,7 +191,8 @@ def construir_muestras(filas, fotogramas: Path, *, variante: str, clips_prueba: 
 
 def ejecutar_entrenamiento(*, etiquetas: Path, fotogramas: Path, clips_prueba: Path,
                            escalera_prueba: str | None, variante: str, salida: Path,
-                           semilla: int = 42, solo_etiquetadas: bool = False) -> dict:
+                           semilla: int = 42, solo_etiquetadas: bool = False,
+                           videos_originales: Path | None = None) -> dict:
     filas = leer_etiquetas(etiquetas)
     if not filas:
         raise ValueError('etiquetas.csv está vacío; necesita datos reales')
@@ -175,6 +202,9 @@ def ejecutar_entrenamiento(*, etiquetas: Path, fotogramas: Path, clips_prueba: P
     if sin_postura and not solo_etiquetadas:
         raise ValueError(f'Faltan {sin_postura} etiquetas de postura. '
                          'Para una prueba piloto usa --solo-etiquetadas.')
+    if videos_originales is not None and not solo_etiquetadas:
+        raise ValueError('--videos-originales requiere --solo-etiquetadas')
+    grupos_origen = agrupar_grabaciones(filas, videos_originales) if videos_originales is not None else None
     if solo_etiquetadas:
         filas_entrenables = seleccionar_etiquetas_validas(filas)
         clases = {f['postura'] for f in filas_entrenables}
@@ -184,7 +214,8 @@ def ejecutar_entrenamiento(*, etiquetas: Path, fotogramas: Path, clips_prueba: P
         if escalera_prueba:
             raise ValueError('--solo-etiquetadas no admite --escalera-prueba; '
                              'usa --clips-prueba para guardar una reserva por video.')
-        train, prueba = separar_videos_para_piloto(filas_entrenables, clips_prueba, semilla=semilla)
+        train, prueba = separar_videos_para_piloto(filas_entrenables, clips_prueba, semilla=semilla,
+                                                   grupos_origen=grupos_origen)
         filas_modelo = filas_entrenables
     else:
         train, prueba = separar_videos(filas, clips_prueba,
@@ -192,7 +223,9 @@ def ejecutar_entrenamiento(*, etiquetas: Path, fotogramas: Path, clips_prueba: P
         filas_modelo = filas
     X, y, grupos, conteos = construir_muestras(filas_modelo, fotogramas, variante=variante,
                                                clips_prueba=prueba)
-    modelo, registro = entrenar(X, y, grupos)
+    if grupos_origen is not None:
+        grupos = np.asarray([grupos_origen[v] for v in grupos])
+    modelo, registro = entrenar(X, y, grupos, paso_validacion=4)
     salida = Path(salida)
     salida.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(modelo, salida)
@@ -215,6 +248,8 @@ def ejecutar_entrenamiento(*, etiquetas: Path, fotogramas: Path, clips_prueba: P
         'aumento_veces': 4,
         'registro_entrenamiento': registro,
     }
+    if grupos_origen is not None:
+        detalle['grupo_por_video'] = grupos_origen
     salida.with_suffix('.json').write_text(json.dumps(detalle, ensure_ascii=False, indent=2),
                                           encoding='utf-8')
     return detalle
@@ -231,12 +266,14 @@ def main(argv=None):
     parser.add_argument('--semilla', type=int, default=42)
     parser.add_argument('--solo-etiquetadas', action='store_true',
                         help='Piloto: usar solo posturas humanas válidas sin exigir completar todo el CSV')
+    parser.add_argument('--videos-originales', type=Path,
+                        help='Piloto: agrupa copias exactas de las grabaciones por SHA-256')
     args = parser.parse_args(argv)
     try:
         resultado = ejecutar_entrenamiento(etiquetas=args.etiquetas, fotogramas=args.fotogramas,
               clips_prueba=args.clips_prueba, escalera_prueba=args.escalera_prueba,
               variante=args.variante, salida=args.salida, semilla=args.semilla,
-              solo_etiquetadas=args.solo_etiquetadas)
+              solo_etiquetadas=args.solo_etiquetadas, videos_originales=args.videos_originales)
     except (FileNotFoundError, ValueError, OSError) as error:
         parser.exit(2, f'Error: {error}\n')
     print(json.dumps(resultado, ensure_ascii=False, indent=2))

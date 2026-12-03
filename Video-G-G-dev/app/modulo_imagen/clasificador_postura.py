@@ -11,6 +11,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 from sklearn.decomposition import PCA
+from sklearn.metrics import f1_score
 
 from sklearn.model_selection import GridSearchCV, GroupKFold
 from sklearn.pipeline import Pipeline
@@ -30,7 +31,8 @@ def crear_pipeline(C: float = 1.0, gamma: str | float = 'scale') -> Pipeline:
     ])
 
 
-def entrenar(X: np.ndarray, y: np.ndarray, grupos: np.ndarray) -> tuple[Pipeline, dict]:
+def entrenar(X: np.ndarray, y: np.ndarray, grupos: np.ndarray, *,
+             paso_validacion: int = 1) -> tuple[Pipeline, dict]:
     """Entrena sin mezclar videos originales en validación cruzada.
 
     Sin dos videos distintos se ajusta, pero se indica que NO hubo validación.
@@ -67,15 +69,23 @@ def entrenar(X: np.ndarray, y: np.ndarray, grupos: np.ndarray) -> tuple[Pipeline
         return pipeline, registro
 
     cv = GroupKFold(n_splits=min(5, n_grupos))
-    divisiones = list(cv.split(X, y, groups=grupos))
+    # El constructor coloca el recorte original antes de sus aumentos.
+    divisiones = [(train, val[val % paso_validacion == 0])
+                  for train, val in cv.split(X, y, groups=grupos)]
     if any(len(set(y[indices])) < 2 for indices, _ in divisiones):
         # Evitamos resultados de CV falsamente buenos o crasheos de SVC.
         raise ValueError('Alguna partición de entrenamiento tiene una sola postura. '
                          'Graba más videos originales de cada clase o reorganiza la cobertura.')
+    clases = sorted(set(y))
+
+    def puntuar(modelo, muestras, etiquetas):
+        return f1_score(etiquetas, modelo.predict(muestras), average='macro',
+                        labels=clases, zero_division=0)
+
     grid = GridSearchCV(
         crear_pipeline(),
         param_grid={'svc__C': [0.5, 2.0], 'svc__gamma': ['scale', 0.01]},
-        scoring='f1_macro',
+        scoring=puntuar,
         cv=divisiones, n_jobs=1, refit=True, error_score='raise',
     )
     grid.fit(X, y)
@@ -85,6 +95,7 @@ def entrenar(X: np.ndarray, y: np.ndarray, grupos: np.ndarray) -> tuple[Pipeline
         'f1_macro_cv': float(grid.best_score_),
         'validacion_cruzada_agrupada': True,
         'n_particiones_cv': len(divisiones),
+        'filas_validacion_cv': int(sum(len(val) for _, val in divisiones)),
         'nota': 'Validación por video original, sin fuga entre particiones.',
     })
     return grid.best_estimator_, registro

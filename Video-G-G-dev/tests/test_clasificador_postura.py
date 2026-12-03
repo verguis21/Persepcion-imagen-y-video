@@ -104,4 +104,5 @@ def test_entrenamiento_end_to_end_con_archivos_sinteticos(tmp_path):
     assert len(salida['videos_entrenamiento']) == 2
     assert not (set(salida['videos_prueba_reservados']) & set(salida['videos_entrenamiento']))
     assert salida['filas_originales_entrenamiento'] == 12
+    assert salida['registro_entrenamiento']['filas_validacion_cv'] == 12
     assert cargar_modelo(modelo_path) is not None

@@ -98,7 +98,7 @@ def contar_lineas_escalon(frame, zona):
                              minLineLength=largo_minimo, maxLineGap=max(10, largo_minimo // 4))
     if lineas is None:
         return 0
-    segmentos = [tuple(int(v) for v in linea[0]) for linea in lineas]
+    segmentos = [tuple(int(v) for v in linea) for linea in lineas.reshape(-1, 4)]
     # Orientacion dominante: la mediana ponderada por longitud es estable frente a rectas sueltas.
     datos = sorted((_angulo(*s), math.dist(s[:2], s[2:])) for s in segmentos)
     mitad, acumulado, dominante = sum(l for _, l in datos) / 2.0, 0.0, datos[0][0]
