@@ -4,7 +4,7 @@ from pathlib import Path
 
 import joblib
 
-from scripts.imagen_evaluar import ejecutar_evaluacion, resumir_evidencias
+from scripts.imagen_evaluar import crear_informe, ejecutar_evaluacion, resumir_evidencias
 from scripts.imagen_preparar_etiquetado import COLUMNAS
 
 
@@ -50,7 +50,27 @@ def test_no_detectada_se_considera_error():
     res = resumir_evidencias(_filas(), {'g1_prueba': e}, {'g1_prueba': 100.0})
     assert res['svm']['aciertos'] == 0
     assert res['conteo']['personas_sin_emparejar'] == 1
+    assert res['pasamanos']['no_detectada'] == 1
     assert int(res['svm']['matriz'].sum()) == 1
+
+
+def test_cobertura_distingue_conteo_cero_de_referencia_faltante(tmp_path):
+    foto, persona = _filas()
+    foto.update(personas_reales=None, celulares_reales=0, calidad_visual='oscura')
+    persona.update(calidad_visual='nitida', toca_pasamanos='no_se_ve')
+    evidencia = _evidencia()
+    evidencia['fotogramas'][0]['personas'][0]['postura_clasificador'] = 'inclinada'
+    res = resumir_evidencias([foto, persona], {'g1_prueba': evidencia}, {'g1_prueba': 100.0})
+    texto = crear_informe(res, tmp_path, {'g1_prueba'}, doble=False).read_text(encoding='utf-8')
+
+    assert 'según conteos manuales):** no evaluable.' in texto
+    assert '| Conteo de personas | 0 de 1 fotogramas |' in texto
+    assert '| Conteo de celulares | 1 de 1 fotogramas |' in texto
+    assert '| Calidad visual | 1 de 1 fotogramas |' in texto
+    assert res['nitidez']['nitida'] == []
+    assert res['pasamanos']['referencia_no_se_ve'] == 1
+    assert '`g1_prueba/frame_001.jpg`' in texto
+    assert 'datos_propios/fotogramas' not in texto
 
 
 def test_informe_prueba_separada_y_figuras(tmp_path):

@@ -140,6 +140,20 @@ def resumir_evidencias(etiquetas: list[dict], evidencias: dict[str, dict],
             para_fotograma[fila['fotograma']].append(fila)
         filas_de_fotograma = [f for f in filas_clip if f['tipo_fila'] == 'fotograma']
         for fila_foto in filas_de_fotograma:
+            conteo['fotogramas_csv'] += 1
+            filas_persona = [f for f in para_fotograma[fila_foto['fotograma']]
+                             if f['tipo_fila'] == 'persona']
+            gt_personas = [f for f in filas_persona
+                           if '[FALSO_POSITIVO]' not in (f.get('notas') or '')]
+            conteo['falsos_positivos_hoja'] += len(filas_persona) - len(gt_personas)
+            # También contamos calidad cuando no hay una predicción alineada.
+            clases_calidad = ('nitida', 'borrosa', 'oscura')
+            etiqueta_calidad = (fila_foto.get('calidad_visual') or '').strip()
+            if etiqueta_calidad not in clases_calidad:
+                etiqueta_calidad = next((q for r in gt_personas
+                                         if (q := (r.get('calidad_visual') or '').strip()) in clases_calidad), '')
+            if etiqueta_calidad in clases_calidad:
+                conteo['fotogramas_con_calidad'] += 1
             segundo = fila_foto.get('segundo_s')
             posibles = [p for p in fotogramas if p.get('segundo_s') is not None
                         and segundo is not None
@@ -156,33 +170,20 @@ def resumir_evidencias(etiquetas: list[dict], evidencias: dict[str, dict],
                         novedades_doble += len(nuevas)
                 calidad = pred_foto.get('calidad') or {}
                 n = calidad.get('nitidez_laplaciana')
-                etiqueta_calidad = (fila_foto.get('calidad_visual') or '').strip()
-                # La etiqueta también puede estar en filas persona; si falta,
-                # tomamos la primera anotación que se haya llenado.
-                if etiqueta_calidad not in nitidez:
-                    candidatas = para_fotograma[fila_foto['fotograma']]
-                    etiqueta_calidad = next((r['calidad_visual'].strip() for r in candidatas
-                                             if r.get('calidad_visual', '').strip() in nitidez), '')
                 if etiqueta_calidad in nitidez and isinstance(n, (int, float)):
                     nitidez[etiqueta_calidad].append(float(n))
-            detecciones_hoja = [f for f in para_fotograma[fila_foto['fotograma']]
-                                if f['tipo_fila'] == 'persona']
-            conteo['falsos_positivos_hoja'] += sum(
-                '[FALSO_POSITIVO]' in (f.get('notas') or '') for f in detecciones_hoja
-            )
-            # Un afiche NO es una persona real: excluir de las métricas humanas.
-            gt_personas = [f for f in detecciones_hoja
-                           if '[FALSO_POSITIVO]' not in (f.get('notas') or '')]
             pred_personas = (pred_foto.get('personas') or []) if pred_foto else []
             pares = _alinear(gt_personas, pred_personas)
             conteo['personas_reales_filas'] += len(gt_personas)
             conteo['personas_sin_emparejar'] += len(gt_personas) - len(pares)
             if fila_foto.get('personas_reales') is not None:
+                conteo['fotogramas_con_conteo_personas'] += 1
                 conteo['personas_reales_declaradas'] += fila_foto['personas_reales']
                 # Contamos, además de las filas etiquetadas, las que el detector
                 # original NO encontró y jamás pudo generar como fila persona.
                 conteo['personas_sin_fila_detector'] += max(0, fila_foto['personas_reales'] - len(gt_personas))
             if fila_foto.get('celulares_reales') is not None:
+                conteo['fotogramas_con_conteo_celulares'] += 1
                 conteo['celulares_reales_declarados'] += fila_foto['celulares_reales']
             for i, gt in enumerate(gt_personas):
                 observado = pares.get(i)
@@ -217,11 +218,15 @@ def resumir_evidencias(etiquetas: list[dict], evidencias: dict[str, dict],
                     elif verdadero and not detectado:
                         telefono['fn'] += 1
                 tacto = (gt.get('toca_pasamanos') or '').strip()
+                if tacto == 'no_se_ve':
+                    pasamanos['referencia_no_se_ve'] += 1
                 if tacto in ('si', 'no'):
                     pasamanos['total'] += 1
                     detectado_tacto = (observado.get('contacto_pasamanos') if observado else 'no_detectada')
                     if detectado_tacto == 'no_evaluable':
                         pasamanos['no_evaluable'] += 1
+                    if observado is None:
+                        pasamanos['no_detectada'] += 1
                     if tacto == 'no':
                         pasamanos['reales_no'] += 1
                         if detectado_tacto == 'no':
@@ -274,13 +279,26 @@ def crear_informe(metricas: dict, salida: Path, videos_prueba: set[str], *, dobl
         texto += ['', f'![Matriz de confusión]({figura})', '']
     bas = metricas['baseline_erguida']
     t = metricas['telefono']; p = metricas['pasamanos']; c = metricas['conteo']
+    filas_foto = c.get('fotogramas_csv', 0)
+    filas_persona = c.get('personas_reales_filas', 0)
+    fotos_con_conteo = c.get('fotogramas_con_conteo_personas', 0)
+    faltantes = str(c.get('personas_sin_fila_detector', 0)) if fotos_con_conteo else 'no evaluable'
     texto += [f'**Referencia trivial (siempre erguida):** {_entero_ratio(*bas)}.',
               '**Limitación de la regla:** no predice `agachada_o_sentada`.',
               'Las columnas `no_detectada`, `no_evaluable` y `no_disponible` conservan errores en lugar de ocultarlos.',
               f'**Etiquetas no_se_ve excluidas:** {c.get("no_se_ve_excluida", 0)}.',
               f'**Falsos positivos (afiches/fotos) excluidos:** {c.get("falsos_positivos_hoja", 0)}.',
-              f'**Personas etiquetadas sin correspondencia IoU ≥ 0,5:** {c.get("personas_sin_emparejar", 0)}.',
-              f'**Personas sin fila de detector (según conteos manuales):** {c.get("personas_sin_fila_detector", 0)}.',
+              f'**Filas de persona sin correspondencia IoU ≥ 0,5:** {c.get("personas_sin_emparejar", 0)}.',
+              f'**Personas sin fila de detector (según conteos manuales):** {faltantes}.',
+              '', '### Cobertura de las etiquetas de referencia', '',
+              '| Campo | Referencias utilizables |', '|---|---:|',
+              f'| Postura | {bas[1]} de {filas_persona} filas de persona |',
+              f'| Celular en mano | {t.get("total", 0)} de {filas_persona} filas de persona |',
+              f'| Contacto con pasamanos | {p.get("total", 0)} de {filas_persona} filas de persona |',
+              f'| Calidad visual | {c.get("fotogramas_con_calidad", 0)} de {filas_foto} fotogramas |',
+              f'| Conteo de personas | {fotos_con_conteo} de {filas_foto} fotogramas |',
+              f'| Conteo de celulares | {c.get("fotogramas_con_conteo_celulares", 0)} de {filas_foto} fotogramas |',
+              '', f'Fotogramas del CSV sin correspondencia temporal: {c.get("fotogramas_sin_coincidencia_tiempo", 0)}.',
               '', '## 2. Celular en mano', '',
               f'Precisión: {_entero_ratio(t.get("vp", 0), t.get("predichos", 0))}.',
               f'Recall: {_entero_ratio(t.get("vp", 0), t.get("positivos", 0))}.',
@@ -289,6 +307,8 @@ def crear_informe(metricas: dict, salida: Path, videos_prueba: set[str], *, dobl
               f'Exactitud: {_entero_ratio(p.get("aciertos", 0), p.get("total", 0))}.',
               f'Recall de ausencia de contacto (`no`): {_entero_ratio(p.get("aciertos_no", 0), p.get("reales_no", 0))}.',
               f'Predicciones `no_evaluable`: {p.get("no_evaluable", 0)}.',
+              f'Personas de referencia sin detección emparejada: {p.get("no_detectada", 0)}.',
+              f'Etiquetas `no_se_ve` excluidas: {p.get("referencia_no_se_ve", 0)}.',
               '', '## 4. Calidad visual', '',
               f'**Nítidas:** {_mediana_rango(metricas["nitidez"]["nitida"])}.',
               f'**Borrosas:** {_mediana_rango(metricas["nitidez"]["borrosa"])}.',
@@ -303,10 +323,10 @@ def crear_informe(metricas: dict, salida: Path, videos_prueba: set[str], *, dobl
                if metricas['fotogramas_analizados'] else 'Sin fotogramas.',
               f'Detecciones solo tras restauración: {metricas["novedades_doble"]} en {metricas["fotogramas_doble"]} fotogramas.',
               '', '## 6. Casos a revisar (sin incluir imágenes de personas)', '',
-              '| Fotograma | Etiqueta real | Predicción SVM |', '|---|---|---|']
+              '| Clip y fotograma | Etiqueta real | Predicción SVM |', '|---|---|---|']
     for clip_id, foto, real, pred in metricas['errores']:
         # No insertar fotos, rutas solamente (privacidad).
-        texto.append(f'| `datos_propios/fotogramas/{clip_id}/{foto}` | {real} | {pred} |')
+        texto.append(f'| `{clip_id}/{foto}` | {real} | {pred} |')
     if not metricas['errores']:
         texto.append('| Sin errores de postura registrados | — | — |')
     texto += ['', '## 7. Limitaciones', '',

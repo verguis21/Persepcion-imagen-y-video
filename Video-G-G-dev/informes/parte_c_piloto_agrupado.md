@@ -68,3 +68,20 @@ La etiqueta se incorporó en `datos_nuevos_c/etiquetas_revision_ampliada.csv`. E
 Buscar 30 etiquetas útiles por clase implica añadir 23 horizontales y 15 agachadas o sentadas en total. La prioridad es reunir tres grabaciones horizontales adicionales para alcanzar cinco en entrenamiento y reservar dos grabaciones nuevas de esa clase para la evaluación final. La reserva final también debe incluir al menos dos grabaciones nuevas de personas agachadas o sentadas. Estas metas se pueden revisar según los errores y la variedad de personas, ángulos e iluminación. La postura horizontal se representa de manera estática en un descanso plano.
 
 Completar las anotaciones de celular en mano, contacto con el pasamanos, calidad visual y conteos humanos en los fotogramas que se evalúen. Una segunda persona debe etiquetar 40 filas a ciegas y registrar el acuerdo antes de la evaluación final. La prueba final debe reservar grabaciones nuevas o sin uso previo en el desarrollo.
+
+## Etiquetas pendientes de evaluación
+
+El informe de Imagen ahora muestra la cobertura de cada campo y distingue la falta de referencia humana de un conteo de cero. La corrida `runs/imagen/piloto_agrupado/ronda2/evaluacion_cobertura/` verificó 111 posturas de 312 filas de persona y 191 fotogramas alineados en 14 clips. Antes de incorporar las nuevas etiquetas, el CSV de prueba carece de referencias de celular, pasamanos, calidad y conteos. Se reprodujo el F1 macro de 0,350 del SVM. Los casos de postura se identifican por clip y fotograma dentro de `datos_nuevos_c/fotogramas`.
+
+En `datos_nuevos_c/revision_pendiente/` hay una muestra de 40 fotogramas y 61 cajas de persona, de 13 clips y 11 grabaciones de la reserva piloto. `muestra_evaluacion_preanotada.csv` contiene una primera lectura visual para confirmar. Hay 33 conteos de personas, 5 conteos de celulares, 15 etiquetas de calidad, 13 etiquetas de objetos en mano y 11 de contacto con el pasamanos. Las celdas restantes requieren revisión. Usar `0` solo si se puede confirmar que no aparece ninguno y dejar vacío un conteo que no se pueda determinar. La medida de nitidez necesita ejemplos anotados de imágenes nítidas y borrosas.
+
+`auditoria_postura_40.csv` contiene 40 filas de entrenamiento de 25 grabaciones. Las respuestas de postura, las notas y las demás etiquetas se ocultaron. Una segunda persona puede completar esta copia y se compararán las respuestas con las filas correspondientes de `etiquetas_revision_ampliada.csv`. La muestra incluye las posturas minoritarias y sirve para revisar el acuerdo en las definiciones.
+
+Desde `Video-G-G-dev`, estos comandos abren las copias de trabajo en los etiquetadores locales. Cada comando imprime la dirección que debe abrirse en el navegador.
+
+```powershell
+.\.venv_imagen\Scripts\python.exe -m scripts.imagen_etiquetar_web --etiquetas datos_nuevos_c/revision_pendiente/muestra_evaluacion_preanotada.csv --fotogramas datos_nuevos_c/fotogramas --puerto 8765
+.\.venv_imagen\Scripts\python.exe -m scripts.imagen_etiquetar_rapido --etiquetas datos_nuevos_c/revision_pendiente/auditoria_postura_40.csv --fotogramas datos_nuevos_c/fotogramas --por-video 40 --puerto 8766
+```
+
+Las anotaciones quedan en esas copias hasta que se revisen. Para medir el contacto con el pasamanos, la predicción necesita una calibración que corresponda a la vista del clip. La calibración de ejemplo del repositorio corresponde a `prueba`.
