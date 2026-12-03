@@ -317,7 +317,7 @@ def _iou(a, b):
     return ix * iy / union if union > 0 else 0.0
 
 
-def _deteccion_restaurada(restaurada, dato, hubo_operaciones, detector):
+def _deteccion_restaurada(restaurada, dato, hubo_operaciones, detector, zona_cartel=None):
     """Segunda pasada del detector sobre la imagen restaurada, comparada con la normal."""
     normales = ([{'clase': 'person', 'bbox': p['bbox']} for p in dato.get('personas') or []]
                 + list(dato.get('celulares') or []) + list(dato.get('otros_objetos') or []))
@@ -328,6 +328,10 @@ def _deteccion_restaurada(restaurada, dato, hubo_operaciones, detector):
     if detector is None:
         from .detector import detectar_imagen as detector   # carga YOLO: solo si hace falta
     detecciones = detector(restaurada)[1]
+    if zona_cartel:
+        from .carteles import caja_de_cartel
+        detecciones = [d for d in detecciones
+                       if d['clase'] != 'person' or not caja_de_cartel(d['bbox'], zona_cartel)]
     nuevas = []
     for d in detecciones:
         if not any(n.get('clase') == d['clase'] and len(n.get('bbox') or []) == 4
@@ -339,12 +343,13 @@ def _deteccion_restaurada(restaurada, dato, hubo_operaciones, detector):
 
 def crear_enriquecedor(*, modelo_postura=None, calibracion=None, modo='adaptativo',
                        variante_postura='original', umbral_nitidez=None,
-                       deteccion_doble=False, detector=None):
+                       deteccion_doble=False, detector=None, referencia_cartel=None):
     """Devuelve la funcion `(original, dato) -> None` que se pasa a `analizar_clip`.
 
     Escribe SOLO `dato['evidencia_imagen']`; no toca ninguna otra clave.
     """
     from .escena import bloque_escena, escalar_calibracion
+    from .carteles import localizar_cartel
     from .nitidez import bloque_calidad
     from .preprocesamiento import mejorar_imagen
     from .restauracion import restaurar
@@ -365,7 +370,9 @@ def crear_enriquecedor(*, modelo_postura=None, calibracion=None, modo='adaptativ
         dato['evidencia_imagen'] = {
             'calidad': calidad,
             'restauracion': restauracion,
-            'deteccion_restaurada': (_deteccion_restaurada(restaurada, dato, bool(restauracion['operaciones']), detector)
+            'deteccion_restaurada': (_deteccion_restaurada(
+                restaurada, dato, bool(restauracion['operaciones']), detector,
+                localizar_cartel(original, referencia_cartel))
                                      if deteccion_doble else None),
             'escena': bloque_escena(original, cal),
             'calibracion': cal,
@@ -376,7 +383,7 @@ def crear_enriquecedor(*, modelo_postura=None, calibracion=None, modo='adaptativ
 
 def evidencia_de_clip(ruta_clip, *, clip_id=None, camara_id='camara_local', contexto_video=None,
                       modo='adaptativo', intervalo_s=1.0, modelo_postura=None, calibracion=None,
-                      deteccion_doble=None, registro_modelo=None) -> dict:
+                      deteccion_doble=None, registro_modelo=None, referencia_cartel=None) -> dict:
     """Analiza un clip y devuelve el JSON imagen-evidencia-1.0 ya validado.
 
     No carga por su cuenta ni modelo ni calibracion: los pasa quien llama.
@@ -388,9 +395,10 @@ def evidencia_de_clip(ruta_clip, *, clip_id=None, camara_id='camara_local', cont
     from .analizador_clip import analizar_clip   # carga YOLO: import diferido
     doble = DETECCION_DOBLE if deteccion_doble is None else bool(deteccion_doble)
     enriquecer = crear_enriquecedor(modelo_postura=modelo_postura, calibracion=calibracion,
-                                    modo=modo, deteccion_doble=doble)
+                                    modo=modo, deteccion_doble=doble, referencia_cartel=referencia_cartel)
+    filtro = {'referencia_cartel': referencia_cartel} if referencia_cartel is not None else {}
     resultado, _ = analizar_clip(ruta_clip, modo=modo, intervalo_s=intervalo_s,
-                                 contexto_video=contexto_video, enriquecer=enriquecer)
+                                 contexto_video=contexto_video, enriquecer=enriquecer, **filtro)
     evidencia = construir_evidencia(resultado, clip_id=clip_id or Path(ruta_clip).stem, camara_id=camara_id)
     if calibracion is None:
         evidencia['limitaciones'].append(f"Sin calibración para la cámara '{camara_id}': "

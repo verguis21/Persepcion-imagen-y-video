@@ -55,6 +55,9 @@ def _muestras_visuales(carpeta, resultados, max_muestras=30, *, incluir_mejorada
             ruta_mejorada = carpeta / f'frame_{i:03d}_mejorado.jpg'
             if incluir_mejorada and ruta_mejorada.is_file():
                 muestra['mejorada'] = _imagen_b64(cv2.imread(str(ruta_mejorada)))
+            ruta_contornos = carpeta / f'frame_{i:03d}_contornos.jpg'
+            if incluir_mejorada and ruta_contornos.is_file():
+                muestra['contornos'] = _imagen_b64(cv2.imread(str(ruta_contornos)))
             salida.append(muestra)
     return salida
 
@@ -86,6 +89,13 @@ def _error_conocido(exc):
     return jsonify({'estado': 'error', 'mensaje': str(exc), 'schema_version': VERSION}), codigo
 
 
+def _referencia_cartel(camara_id):
+    from .modulo_imagen.carteles import cargar_referencia_cartel
+    from .modulo_imagen.escena import CARPETA_CALIBRACION
+    carpeta = current_app.config.get('IMAGEN_CARPETA_CALIBRACIONES', CARPETA_CALIBRACION)
+    return cargar_referencia_cartel(camara_id, carpeta)
+
+
 @integracion_bp.get('/api/imagen/v1/salud')
 def salud():
     return jsonify({'estado': 'ok', 'schema_version': VERSION,
@@ -113,7 +123,10 @@ def recibir_fotograma():
     try:
         # Import diferido: el healthcheck funciona incluso sin cargar YOLO.
         from .modulo_imagen.analisis_tiempo_real import analizar_frame
-        datos, anotada = analizar_frame(frame, modo=modo)
+        from .modulo_imagen.carteles import localizar_cartel
+        zona = localizar_cartel(frame, _referencia_cartel(metadatos['camara_id']))
+        filtro = {'zona_cartel': zona} if zona else {}
+        datos, anotada = analizar_frame(frame, modo=modo, **filtro)
         from .modulo_imagen.senalizacion import agregar_senales
         agregar_senales(datos)
         respuesta = {
@@ -130,9 +143,10 @@ def recibir_fotograma():
                 raise RuntimeError('No se pudo codificar la imagen anotada')
             respuesta['imagen_anotada'] = 'data:image/jpeg;base64,' + base64.b64encode(jpg).decode('ascii')
         if incluir_mejorada:
-            from .modulo_imagen.preprocesamiento import mejorar_imagen
-            procesada, _ = mejorar_imagen(frame, modo=modo)
+            from .modulo_imagen.preprocesamiento import vistas_calidad
+            procesada, bordes, datos['vista_calidad'] = vistas_calidad(frame, modo=modo)
             respuesta['imagen_mejorada'] = _imagen_b64(procesada)
+            respuesta['imagen_contornos'] = _imagen_b64(bordes)
         return jsonify(respuesta)
     except Exception:
         current_app.logger.exception('Error en analisis de fotograma por Imagen')
@@ -177,6 +191,9 @@ def recibir_clip():
         with tempfile.TemporaryDirectory(prefix='muestras_imagen_') as d:
             carpeta = Path(d)
             opciones_vistas = {'guardar_mejorada': True} if incluir_mejorada else {}
+            referencia = _referencia_cartel(metadatos['camara_id'])
+            if referencia is not None:
+                opciones_vistas['referencia_cartel'] = referencia
             resultado, _ = analizar_clip(
                 ruta, modo=modo, intervalo_s=intervalo,
                 guardar_en=carpeta if incluir_muestras else None,
@@ -239,6 +256,7 @@ def recibir_clip_evidencia():
             ruta, clip_id=metadatos['clip_id'], camara_id=metadatos['camara_id'],
             contexto_video=metadatos['contexto_video'], modo=modo, intervalo_s=intervalo,
             modelo_postura=modelo, calibracion=cargar_calibracion(metadatos['camara_id'], carpeta),
+            referencia_cartel=_referencia_cartel(metadatos['camara_id']),
             registro_modelo=ruta_modelo.with_suffix('.json') if ruta_modelo is not None else None)
         return jsonify(evidencia)
     except ValueError as exc:

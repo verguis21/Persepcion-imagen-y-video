@@ -67,7 +67,8 @@ def _cercano_bbox(actual, previo):
 
 def analizar_clip(ruta_clip, *, modo='adaptativo', intervalo_s=1.0,
                   tiempos_interes=None, guardar_en=None, contexto_video=None,
-                  max_duracion_s=10.5, enriquecer=None, guardar_mejorada=False):
+                  max_duracion_s=10.5, enriquecer=None, guardar_mejorada=False,
+                  referencia_cartel=None):
     """Devuelve (resumen JSON-serializable, fotogramas procesados).
 
     El clip se lee con OpenCV. `contexto_video` conserva metadatos del detector
@@ -108,7 +109,12 @@ def analizar_clip(ruta_clip, *, modo='adaptativo', intervalo_s=1.0,
                 continue
             # Pueden usarse tanto clips crudos como seleccionados por Video.
             inicio_frame = time.perf_counter()
-            dato, anotada = analizar_frame(original, modo=modo)
+            zona_cartel = None
+            if referencia_cartel is not None:
+                from .carteles import caja_de_cartel, localizar_cartel
+                zona_cartel = localizar_cartel(original, referencia_cartel)
+            filtro = {'zona_cartel': zona_cartel} if zona_cartel else {}
+            dato, anotada = analizar_frame(original, modo=modo, **filtro)
             dato['segundo_s'] = round(numero / fps, 3)
             dato['fotograma_indice'] = numero
             # Si las poses y YOLO global fallan, una segunda inferencia enfocada
@@ -135,6 +141,12 @@ def analizar_clip(ruta_clip, *, modo='adaptativo', intervalo_s=1.0,
                     t_pose_roi = time.perf_counter()
                     roi_resultado = recuperar_pose_en_roi(original, previo)
                     dato['tiempos_ms']['roi_pose'] = round((time.perf_counter()-t_pose_roi)*1000,1)
+                if zona_cartel and roi_resultado and caja_de_cartel(roi_resultado['bbox'], zona_cartel):
+                    descartes = dato.setdefault('falsos_positivos', [])
+                    if not descartes:
+                        descartes.append({'bbox': roi_resultado['bbox'], 'clase': 'cartel',
+                                          'motivo': 'referencia_visual'})
+                    roi_resultado = None
                 dato['recuperacion_roi'] = roi_resultado or {'estado':'sin_deteccion_actual'}
                 if roi_resultado:
                     b = roi_resultado['bbox']
@@ -196,9 +208,10 @@ def analizar_clip(ruta_clip, *, modo='adaptativo', intervalo_s=1.0,
                 cv2.imwrite(str(carpeta / f'frame_{i:03d}_original.jpg'), original)
                 cv2.imwrite(str(carpeta / f'frame_{i:03d}_anotado.jpg'), anotada)
                 if guardar_mejorada:
-                    from .preprocesamiento import mejorar_imagen
-                    mejorada, _ = mejorar_imagen(original, modo=modo)
+                    from .preprocesamiento import vistas_calidad
+                    mejorada, bordes, dato['vista_calidad'] = vistas_calidad(original, modo=modo)
                     cv2.imwrite(str(carpeta / f'frame_{i:03d}_mejorado.jpg'), mejorada)
+                    cv2.imwrite(str(carpeta / f'frame_{i:03d}_contornos.jpg'), bordes)
             resultados.append(dato)
             imagenes.append(anotada)
         return {

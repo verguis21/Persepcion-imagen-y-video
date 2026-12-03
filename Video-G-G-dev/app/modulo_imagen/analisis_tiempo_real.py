@@ -84,7 +84,7 @@ def _anotar_pose_huerfana(imagen, pose, estado):
         texto = 'POSE inclinada - REVISAR'
     cv2.putText(imagen, texto, (x1, max(16, y1 - 6)), cv2.FONT_HERSHEY_SIMPLEX, .43, color, 2)
 
-def analizar_frame(frame, *, modo='adaptativo'):
+def analizar_frame(frame, *, modo='adaptativo', zona_cartel=None):
     """Retorna (dict serializable, imagen BGR anotada); modelos existentes se reutilizan.
 
     Nunca emite etiqueta de caída o distracción confirmada por una fotografía.
@@ -96,7 +96,27 @@ def analizar_frame(frame, *, modo='adaptativo'):
     # Mismos píxeles y coordenadas para el detector y la pose.
     _, objetos = detectar_imagen(procesada)
     t_det = time.perf_counter()
-    imagen_pose, poses = analizar_postura(procesada)
+    falsos_positivos = []
+    if zona_cartel:
+        from .carteles import caja_de_cartel
+        filtrados = []
+        for obj in objetos:
+            if obj['clase'] == 'person' and caja_de_cartel(obj.get('bbox'), zona_cartel):
+                falsos_positivos.append({**obj, 'clase': 'cartel', 'motivo': 'referencia_visual'})
+            else:
+                filtrados.append(obj)
+        objetos = filtrados
+
+        def excluir_pose(caja):
+            if not caja_de_cartel(caja, zona_cartel):
+                return False
+            if not falsos_positivos:
+                falsos_positivos.append({'clase': 'cartel', 'bbox': caja, 'motivo': 'referencia_visual'})
+            return True
+
+        imagen_pose, poses = analizar_postura(procesada, excluir_caja=excluir_pose)
+    else:
+        imagen_pose, poses = analizar_postura(procesada)
     t_pose = time.perf_counter()
     personas = []
     usados = set()
@@ -138,6 +158,11 @@ def analizar_frame(frame, *, modo='adaptativo'):
         if obj['clase'] == 'cell phone':
             telefonos.append({**obj, 'relacion_manos':_asociar_telefono(obj, personas)})
     advertencias = []
+    for falso in falsos_positivos:
+        x1, y1, x2, y2 = map(int, falso['bbox'])
+        cv2.rectangle(imagen_pose, (x1,y1), (x2,y2), (155,155,155), 2)
+        cv2.putText(imagen_pose, 'Cartel - falso positivo', (x1,max(17,y1-5)),
+                    cv2.FONT_HERSHEY_SIMPLEX, .46, (210,210,210), 2)
     if huerfanas:
         advertencias.append(f'{len(huerfanas)} pose(s) sin coincidencia con YOLO; revisar recuadros naranjas.')
     if any(p['estado_postural'] in ('postura_horizontal_posible','inclinacion_para_revision') for p in personas) or any(p['estado_postural'] in ('postura_horizontal_posible','inclinacion_para_revision') for p in huerfanas):
@@ -163,6 +188,7 @@ def analizar_frame(frame, *, modo='adaptativo'):
             'dimensiones':{'ancho':int(frame.shape[1]),'alto':int(frame.shape[0])},
             'calidad_original':info['antes'],'preprocesamiento':info,
             'personas':personas,'poses_sin_asociar':huerfanas,
+            'falsos_positivos':falsos_positivos,
             'celulares':telefonos,'otros_objetos':[o for o in objetos if o['clase'] not in ('person','cell phone')],
             'advertencias':advertencias,
             'tiempos_ms': {'preprocesamiento':round((t_pre-t0)*1000,1), 'deteccion':round((t_det-t_pre)*1000,1), 'pose':round((t_pose-t_det)*1000,1)},

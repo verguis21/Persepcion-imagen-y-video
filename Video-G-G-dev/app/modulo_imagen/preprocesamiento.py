@@ -45,3 +45,22 @@ def mejorar_imagen(frame, *, modo='adaptativo'):
     despues=medir_calidad(img)
     return img, {'modo':modo, 'operaciones':op, 'antes':antes, 'despues':despues,
                  'color_salida':'BGR', 'correccion_aplicada':bool(op)}
+
+
+def vistas_calidad(frame, *, modo='adaptativo'):
+    """Vistas de la corrección y los bordes del fotograma real."""
+    from .nitidez import bloque_calidad
+    from .restauracion import restaurar
+
+    procesada, datos = mejorar_imagen(frame, modo=modo)
+    restauracion = []
+    if modo == 'adaptativo':
+        procesada, detalle = restaurar(procesada, bloque_calidad(procesada))
+        restauracion = detalle['operaciones']
+    gris = cv2.cvtColor(procesada, cv2.COLOR_BGR2GRAY)
+    bordes = cv2.Canny(cv2.GaussianBlur(gris, (5, 5), 0), 50, 150)
+    return procesada, bordes, {
+        'modo': modo, 'operaciones': datos['operaciones'] + restauracion,
+        'restauracion': restauracion, 'antes': datos['antes'],
+        'despues': medir_calidad(procesada) if restauracion else datos['despues'],
+    }
