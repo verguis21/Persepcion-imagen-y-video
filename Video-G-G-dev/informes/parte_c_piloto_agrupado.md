@@ -39,8 +39,26 @@ Desde `Video-G-G-dev`, con los originales, clips, fotogramas y CSV accesibles lo
 .\.venv_imagen\Scripts\python.exe -m scripts.imagen_evaluar --etiquetas datos_nuevos_c/etiquetas.csv --clips datos_nuevos_c/clips --clips-prueba runs/imagen/piloto_agrupado/clips_prueba.txt --modelo runs/imagen/piloto_agrupado/postura_svm.joblib --salida runs/imagen/piloto_agrupado/evaluacion
 ```
 
+## Segunda ronda con fotogramas recuperados
+
+La revisión visual aportó cuatro cuadros horizontales de una grabación y dos cuadros de personas agachadas o sentadas de dos grabaciones. Se incorporaron como etiquetas experimentales en `datos_nuevos_c/etiquetas_ronda2.csv`. La selección de referencia está en `runs/imagen/piloto_agrupado/revision_frames/candidatos_postura.csv`, con prioridad `prioritaria`. Se verificó que solo cambiaron seis celdas de postura y que los seis cuadros pertenecen al entrenamiento. La configuración y la reserva de 111 posturas se conservaron para medir el efecto de esas seis etiquetas.
+
+| Postura | Entrenamiento anterior | Entrenamiento en la segunda ronda |
+|---|---:|---:|
+| Agachada o sentada | 3 filas de 3 grabaciones | 5 filas de 5 grabaciones |
+| Horizontal | 1 fila de 1 grabación | 5 filas de 2 grabaciones |
+
+Ambas rondas procesaron los mismos 14 clips y 191 fotogramas. El F1 macro de prueba del SVM pasó de 0,345 a 0,350 y los aciertos de 84 a 85 de 111. La diferencia fue un acierto en «erguida». Se mantuvieron 11 de 15 aciertos en «inclinada», 0 de 9 en «agachada o sentada» y 0 de 2 en «horizontal». La regla de pose conservó su F1 macro de 0,466. El F1 macro medio de validación cruzada del SVM pasó de 0,294 a 0,285 con el mismo procedimiento y los mismos hiperparámetros seleccionados.
+
+La segunda versión se guarda como experimental en `runs/imagen/piloto_agrupado/ronda2/`. Las seis anotaciones quedan disponibles para un entrenamiento posterior. La prueba reutilizada sirve para esta comparación y queda pendiente una prueba final con grabaciones nuevas. La prioridad es sumar ejemplos independientes de las posturas escasas antes de modificar el clasificador.
+
+```powershell
+.\.venv_imagen\Scripts\python.exe -m scripts.imagen_entrenar_postura --solo-etiquetadas --etiquetas datos_nuevos_c/etiquetas_ronda2.csv --fotogramas datos_nuevos_c/fotogramas --videos-originales datasets/escaleras/raw/Videos_nuevos --clips-prueba runs/imagen/piloto_agrupado/clips_prueba.txt --salida runs/imagen/piloto_agrupado/ronda2/postura_svm.joblib
+.\.venv_imagen\Scripts\python.exe -m scripts.imagen_evaluar --etiquetas datos_nuevos_c/etiquetas_ronda2.csv --clips datos_nuevos_c/clips --clips-prueba runs/imagen/piloto_agrupado/clips_prueba.txt --modelo runs/imagen/piloto_agrupado/ronda2/postura_svm.joblib --salida runs/imagen/piloto_agrupado/ronda2/evaluacion
+```
+
 ## Datos para la siguiente ronda
 
-Primero conviene revisar las tomas ya grabadas y etiquetar las posturas escasas que se vean con claridad. Como meta de recolección inicial, reunir al menos siete grabaciones independientes por postura minoritaria permite reservar dos para prueba y dedicar cinco al entrenamiento. Con la cobertura actual hacen falta al menos cinco grabaciones adicionales con postura horizontal y dos con postura agachada o sentada. Buscar 30 etiquetas útiles por clase implica añadir 27 horizontales y 18 agachadas o sentadas. Es una meta operativa que debe revisarse según los errores y la variedad de personas, ángulos e iluminación. La postura horizontal se representa de manera estática en un descanso plano.
+Primero conviene revisar las tomas ya grabadas y etiquetar las posturas escasas que se vean con claridad. Buscar 30 etiquetas útiles por clase implica añadir 23 horizontales y 16 agachadas o sentadas en total. La meta de contar con cinco grabaciones en entrenamiento y dos en prueba deja pendientes tres grabaciones horizontales para entrenamiento y una para prueba. La evaluación final requiere una reserva nueva, con al menos dos grabaciones independientes por postura minoritaria. Es una meta operativa que debe revisarse según los errores y la variedad de personas, ángulos e iluminación. La postura horizontal se representa de manera estática en un descanso plano.
 
 Completar las anotaciones de celular en mano, contacto con el pasamanos, calidad visual y conteos humanos en los fotogramas que se evalúen. Una segunda persona debe etiquetar 40 filas a ciegas y registrar el acuerdo antes de la evaluación final. La prueba final debe reservar grabaciones nuevas o sin uso previo en el desarrollo.
