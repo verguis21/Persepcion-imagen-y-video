@@ -58,6 +58,12 @@ def test_anotada_es_opcional(web, monkeypatch):
     resp = web.post('/api/imagen/v1/fotograma',data=data,content_type='multipart/form-data')
     assert resp.status_code == 200
     assert resp.json['imagen_anotada'].startswith('data:image/jpeg;base64,')
+    assert 'imagen_mejorada' not in resp.json
+    resp = web.post('/api/imagen/v1/fotograma',
+                    data=_frame_data() | {'incluir_mejorada': '1', 'modo': 'gamma'},
+                    content_type='multipart/form-data')
+    assert resp.status_code == 200
+    assert resp.json['imagen_mejorada'].startswith('data:image/jpeg;base64,')
 
 
 def test_rechazos_http(web):
@@ -86,3 +92,25 @@ def test_clip_temporal_se_borra(web, monkeypatch):
     assert resp.status_code == 200
     assert resp.json['resultado_clip']['resultados'][0]['frame_id'] == 'grabacion_A:8'
     assert vistos and all(not p.exists() for p in vistos)
+
+
+def test_clip_puede_incluir_comparacion_de_preprocesamiento(web, monkeypatch):
+    modulo = types.ModuleType('app.modulo_imagen.analizador_clip')
+
+    def simulado(ruta, *, guardar_en, guardar_mejorada, **kwargs):
+        assert guardar_mejorada
+        for vista in ('original', 'anotado', 'mejorado'):
+            (guardar_en / f'frame_000_{vista}.jpg').write_bytes(_jpeg())
+        return {'resultados': [{'fotograma_indice': 0, 'segundo_s': 0.0}], 'estado': 'ok'}, []
+
+    modulo.analizar_clip = simulado
+    monkeypatch.setitem(sys.modules, modulo.__name__, modulo)
+    resp = web.post('/api/imagen/v1/clip', data={
+        'clip': (io.BytesIO(b'contenido_ficticio'), 'incidente.mp4'),
+        'metadatos': json.dumps({'clip_id': 'demo', 'camara_id': 'cam-01'}),
+        'incluir_muestras': '1', 'incluir_mejorada': '1',
+    }, content_type='multipart/form-data')
+    assert resp.status_code == 200
+    muestra, = resp.json['vista_previa']
+    for vista in ('original', 'mejorada', 'anotada'):
+        assert muestra[vista].startswith('data:image/jpeg;base64,')

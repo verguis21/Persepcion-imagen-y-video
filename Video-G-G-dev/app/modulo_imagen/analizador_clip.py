@@ -67,7 +67,7 @@ def _cercano_bbox(actual, previo):
 
 def analizar_clip(ruta_clip, *, modo='adaptativo', intervalo_s=1.0,
                   tiempos_interes=None, guardar_en=None, contexto_video=None,
-                  max_duracion_s=10.5, enriquecer=None):
+                  max_duracion_s=10.5, enriquecer=None, guardar_mejorada=False):
     """Devuelve (resumen JSON-serializable, fotogramas procesados).
 
     El clip se lee con OpenCV. `contexto_video` conserva metadatos del detector
@@ -195,6 +195,10 @@ def analizar_clip(ruta_clip, *, modo='adaptativo', intervalo_s=1.0,
             if carpeta:
                 cv2.imwrite(str(carpeta / f'frame_{i:03d}_original.jpg'), original)
                 cv2.imwrite(str(carpeta / f'frame_{i:03d}_anotado.jpg'), anotada)
+                if guardar_mejorada:
+                    from .preprocesamiento import mejorar_imagen
+                    mejorada, _ = mejorar_imagen(original, modo=modo)
+                    cv2.imwrite(str(carpeta / f'frame_{i:03d}_mejorado.jpg'), mejorada)
             resultados.append(dato)
             imagenes.append(anotada)
         return {

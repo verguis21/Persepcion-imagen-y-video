@@ -102,7 +102,7 @@ El piloto detectó 0 de 8 celulares en mano anotados. Al reprocesar los ocho fot
 
 Se validó un JSON `imagen-evidencia-1.0` generado con nueve fotogramas de un clip calibrado real y con el modelo de esta corrida. El ejemplo está en `runs/imagen/piloto_integral/evidencia_validada.json`. Pasaron 153 pruebas automatizadas.
 
-La revisión de los 14 fotogramas candidatos con menor nitidez relativa por clip no aportó referencias fiables de desenfoque global. En algunos se observa movimiento de la persona con la escena enfocada. El umbral de nitidez queda pendiente de tomas borrosas confirmadas. La auditoría ciega registra 0 respuestas de 40 hasta que una segunda persona complete su copia.
+La revisión de los 14 fotogramas candidatos con menor nitidez relativa por clip no aportó referencias fiables de desenfoque global. En algunos se observa movimiento de la persona con la escena enfocada. El umbral de nitidez queda pendiente de tomas borrosas confirmadas.
 
 ```powershell
 .\.venv_imagen\Scripts\python.exe -m scripts.imagen_consolidar_revision fusionar --base datos_nuevos_c/etiquetas_revision_ampliada.csv --revision datos_nuevos_c/revision_pendiente/muestra_evaluacion_preanotada.csv --salida datos_nuevos_c/etiquetas_piloto_integral.csv
@@ -127,7 +127,7 @@ Se conserva la configuración del detector. El experimento y su resultado están
 | Clasificador propio | HOG, LBP y SVM entrenados. El piloto obtuvo F1 macro de 0,350 y falló en las dos posturas minoritarias de prueba. |
 | Evaluación e informe | Matrices y métricas reproducibles. La copia de consulta está en `informes/imagen_evaluacion.md`. Los resultados corresponden al piloto. |
 | Calidad, celular y pasamanos | Hay mediciones preliminares. Faltan muestras borrosas confirmadas, una evaluación independiente del celular y calibración de las vistas que se usarán en la siguiente prueba. |
-| Control de anotación | La auditoría ciega está preparada. Al verificarla había 0 de 40 respuestas. |
+| Control de anotación | La corroboración completó 40 respuestas, con 26 coincidencias (65 %). El criterio del plan es 80 %. |
 | Demostración y contrato | La API local entrega JSON válido con `imagen-evidencia-1.0`. Falta verificar que el componente de Predicción de la entrega final lo consuma. |
 
 La comparación prevista en el paso 3 se ejecutó con 33 fotogramas con conteo preliminar. La imagen original, la adaptativa y la restaurada recuperaron 50 de 51 personas y 0 de 2 fotogramas positivos de celular. Con esta muestra se mantiene apagada la detección doble. Los resultados quedaron en `runs/imagen/piloto_integral/restauracion_plan/`.
@@ -157,3 +157,9 @@ La primera entrega web puede ser un piloto privado. La capacidad de inferencia e
 2. Mostrar el fotograma original y la evidencia anotada lado a lado. Seleccionar un instante con una postura reconocible o con contacto visible con el pasamanos.
 3. Revisar el resumen del clip y descargar el JSON. Abrir las métricas para explicar un acierto y un fallo de la muestra.
 4. Presentar la captura desde el teléfono y la consulta de alertas cuando el cliente móvil y el flujo integrado estén verificados.
+
+### Resultado de la corroboración de posturas
+
+Hubo 14 desacuerdos, 10 entre erguida e inclinada, dos entre inclinada y agachada o sentada, uno entre horizontal y agachada o sentada y una posible detección falsa. Los dos CSV originales se conservan. Los casos y sus recortes se guardaron localmente en `datos_nuevos_c/revision_pendiente/discrepancias_auditoria.csv` y `discrepancias_auditoria.jpg`. Para acordar las clases conviene mirar la inclinación del tronco entre hombros y cadera. Bajar la cabeza o flexionar una rodilla al subir un escalón puede seguir siendo una postura erguida. Si el tronco queda oculto, usar «no se ve». Acordar los casos dudosos antes de incorporarlos al entrenamiento y medir el acuerdo sobre una nueva muestra.
+
+El laboratorio presenta los instantes analizados como un carrusel con filtros y selección por teclado. El panel conserva el original y permite alternar al lado entre la salida anotada, la imagen procesada con el modo de calidad seleccionado y una vista en grises para inspección. Los indicios se resaltan en amarillo con su detalle. El rojo se reserva para las alertas temporales del módulo Video cuando ese resultado se incorpore al laboratorio.

@@ -15,8 +15,7 @@
   </header>
   <main>
     <div class="intro">
-      <div><p class="supra">ANÁLISIS VISUAL · PRUEBAS REALES</p><h1>Comparación de fotogramas</h1><p class="descripcion">Analiza fotos y clips de hasta 10,5 segundos: diagnóstico de calidad, detección de objetos, posturas y recuperación ROI. Los hallazgos proceden de tus modelos locales.</p></div>
-      <span class="nota">Evidencia visual · Sin confirmar caídas</span>
+      <div><h1>Revisión de fotogramas</h1><p class="descripcion">Analiza una foto o un clip de hasta 10,5 segundos y revisa los momentos que señala Imagen.</p></div>
     </div>
     <section class="panel inputs">
       <form id="formulario">
@@ -25,7 +24,7 @@
         <label for="modo">Preprocesamiento</label>
         <select id="modo" name="modo"><option value="adaptativo">Adaptativo (recomendado)</option><option value="original">Original</option><option value="clahe">CLAHE</option><option value="gamma">Gamma</option></select>
         <label for="intervalo">Intervalo de clip</label>
-        <select id="intervalo" name="intervalo"><option value="0.2">0,2 s</option><option value="0.5">0,5 s</option><option value="1.0">1,0 s</option></select>
+        <select id="intervalo" name="intervalo"><option value="0.2">0,2 s</option><option value="0.5" selected>0,5 s</option><option value="1.0">1,0 s</option></select>
         <button type="submit" id="analizar">Analizar con Imagen <span>↗</span></button>
       </form>
       <div class="linea-ayuda"><span id="estado">Esperando archivo.</span><span>Se procesan archivos locales en tu servidor; no se envían a Video.</span></div>
@@ -43,23 +42,40 @@
       <div class="panel metrica"><small>Fotogramas con calidad limitada</small><b id="calidad-contador">—</b></div>
     </section>
     <p id="meta-clip" class="dato-nota">Los conteos son observaciones por fotograma; no equivalen a personas únicas.</p>
+    <section class="panel muestras-panel" id="seleccion-panel" hidden aria-labelledby="titulo-secuencia">
+      <div class="encabezado">
+        <h2 id="titulo-secuencia">Carrusel de fotogramas</h2>
+        <div class="navegacion" aria-label="Controles del carrusel">
+          <button type="button" id="anterior-frame" disabled>Anterior</button>
+          <span id="posicion-frame" aria-live="polite">—</span>
+          <button type="button" id="siguiente-frame" disabled>Siguiente</button>
+        </div>
+      </div>
+      <div class="filtros" id="filtros" aria-label="Filtrar fotogramas">
+        <button type="button" data-filtro="todos" class="activo" aria-pressed="true">Todos</button>
+        <button type="button" data-filtro="revision" aria-pressed="false">Para revisión</button>
+        <button type="button" data-filtro="observacion" aria-pressed="false">Observaciones</button>
+      </div>
+      <p class="leyenda-estados"><span><i class="marca-revision"></i> Amarillo · indicio para revisar</span><span><i class="marca-alerta"></i> Rojo · reservado para alertas de Video</span></p>
+      <div id="muestras" class="muestras" role="group" aria-label="Fotogramas del clip" tabindex="0"></div>
+      <details class="clip-original"><summary>Ver el clip completo</summary><video controls playsinline id="visor-video" aria-label="Clip original"></video></details>
+    </section>
+    <div id="selector-vista" class="filtros vistas-comparacion" aria-label="Vista de comparación">
+      <button type="button" data-vista="deteccion" class="activo" aria-pressed="true" disabled>Detección y postura</button>
+      <button type="button" data-vista="mejorada" aria-pressed="false" disabled>Imagen procesada</button>
+      <button type="button" data-vista="grises" aria-pressed="false" disabled>Escala de grises</button>
+    </div>
     <div class="columnas">
       <section class="panel">
-        <div class="encabezado"><h2>Fotograma original</h2><span class="etiqueta">SIN ANOTACIONES</span></div>
+        <div class="encabezado"><h2>Fotograma original</h2></div>
         <div class="visor"><img id="original" alt="Fotograma original" hidden><div class="vacio" id="vacio-original">Selecciona un archivo para comenzar.</div></div>
       </section>
       <section class="panel">
-        <div class="encabezado"><h2>Análisis de Imagen</h2><span class="etiqueta" id="etiqueta-evidencia">EVIDENCIA REAL</span></div>
-        <div class="visor"><img id="anotada" alt="Fotograma con detecciones" hidden><div class="vacio" id="vacio-anotada">Aquí aparecerá la imagen anotada por el modelo.</div></div>
+        <div class="encabezado"><h2 id="titulo-comparacion">Detección y postura</h2></div>
+        <div class="visor"><img id="anotada" alt="Fotograma con detecciones y postura" hidden><div class="vacio" id="vacio-anotada">Elige una foto o un clip para ver su análisis.</div></div>
+        <p class="dato-nota" id="estado-procesamiento" aria-live="polite"></p>
       </section>
     </div>
-    <section class="panel muestras-panel" id="seleccion-panel" hidden>
-      <div class="encabezado"><h2>Secuencia del clip</h2><span class="etiqueta">SELECCIONA UN FOTOGRAMA</span></div>
-      <div class="filtros" id="filtros"><button type="button" data-filtro="todos" class="activo">Todos</button><button type="button" data-filtro="revision">Para revisión</button><button type="button" data-filtro="observacion">Observaciones</button></div>
-      <div id="muestras" class="muestras"></div>
-      <label for="visor-video">Clip original (reproducción local del navegador)</label>
-      <video controls playsinline id="visor-video"></video>
-    </section>
     <section class="columnas inferior">
       <div class="panel detalles">
         <div class="encabezado"><h2>Evidencias del fotograma</h2><span id="instante" class="etiqueta">—</span></div>

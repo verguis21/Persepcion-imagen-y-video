@@ -26,9 +26,8 @@ MAX_PIXELES = 12_000_000
 MODOS = ('original', 'adaptativo', 'clahe', 'gamma')
 
 
-def _miniatura_b64(ruta, ancho_max=720):
-    """Retorna imagen de prueba real; limitada de tamaño para la respuesta HTTP."""
-    imagen = cv2.imread(str(ruta))
+def _imagen_b64(imagen, ancho_max=720):
+    """Codifica una vista acotada para la respuesta HTTP."""
     if imagen is None:
         return None
     alto, ancho = imagen.shape[:2]
@@ -39,7 +38,7 @@ def _miniatura_b64(ruta, ancho_max=720):
     return 'data:image/jpeg;base64,' + base64.b64encode(jpeg).decode('ascii') if ok else None
 
 
-def _muestras_visuales(carpeta, resultados, max_muestras=30):
+def _muestras_visuales(carpeta, resultados, max_muestras=30, *, incluir_mejorada=False):
     indices = [i for i in range(len(resultados))
                if (carpeta/f'frame_{i:03d}_original.jpg').is_file()
                and (carpeta/f'frame_{i:03d}_anotado.jpg').is_file()]
@@ -48,12 +47,15 @@ def _muestras_visuales(carpeta, resultados, max_muestras=30):
         indices = [indices[i] for i in sorted(posiciones)]
     salida = []
     for i in indices:
-        raw = _miniatura_b64(carpeta/f'frame_{i:03d}_original.jpg')
-        anotada = _miniatura_b64(carpeta/f'frame_{i:03d}_anotado.jpg')
+        raw = _imagen_b64(cv2.imread(str(carpeta/f'frame_{i:03d}_original.jpg')))
+        anotada = _imagen_b64(cv2.imread(str(carpeta/f'frame_{i:03d}_anotado.jpg')))
         if raw and anotada:
-            salida.append({'indice_resultado':i,
-                           'segundo_s':resultados[i].get('segundo_s'),
-                           'original':raw,'anotada':anotada})
+            muestra = {'indice_resultado': i, 'segundo_s': resultados[i].get('segundo_s'),
+                       'original': raw, 'anotada': anotada}
+            ruta_mejorada = carpeta / f'frame_{i:03d}_mejorado.jpg'
+            if incluir_mejorada and ruta_mejorada.is_file():
+                muestra['mejorada'] = _imagen_b64(cv2.imread(str(ruta_mejorada)))
+            salida.append(muestra)
     return salida
 
 
@@ -105,6 +107,7 @@ def recibir_fotograma():
         metadatos, modo = _configuracion('fotograma')
         metadatos = normalizar_metadatos(metadatos, ancho=w, alto=h)
         incluir_anotada = request.form.get('incluir_anotada', '0') in ('1', 'true', 'True')
+        incluir_mejorada = request.form.get('incluir_mejorada') == '1'
     except (ValueError, OverflowError, UnicodeDecodeError) as exc:
         return _error_conocido(exc)
     try:
@@ -126,6 +129,10 @@ def recibir_fotograma():
             if not ok:
                 raise RuntimeError('No se pudo codificar la imagen anotada')
             respuesta['imagen_anotada'] = 'data:image/jpeg;base64,' + base64.b64encode(jpg).decode('ascii')
+        if incluir_mejorada:
+            from .modulo_imagen.preprocesamiento import mejorar_imagen
+            procesada, _ = mejorar_imagen(frame, modo=modo)
+            respuesta['imagen_mejorada'] = _imagen_b64(procesada)
         return jsonify(respuesta)
     except Exception:
         current_app.logger.exception('Error en analisis de fotograma por Imagen')
@@ -157,6 +164,7 @@ def recibir_clip():
     try:
         contenido, metadatos, modo, intervalo, extension = _leer_peticion_clip()
         incluir_muestras = request.form.get('incluir_muestras', '0') in ('1','true','True')
+        incluir_mejorada = incluir_muestras and request.form.get('incluir_mejorada') == '1'
     except (ValueError, OverflowError, UnicodeDecodeError) as exc:
         return _error_conocido(exc)
     ruta = None
@@ -168,10 +176,12 @@ def recibir_clip():
             ruta = Path(f.name)
         with tempfile.TemporaryDirectory(prefix='muestras_imagen_') as d:
             carpeta = Path(d)
+            opciones_vistas = {'guardar_mejorada': True} if incluir_mejorada else {}
             resultado, _ = analizar_clip(
                 ruta, modo=modo, intervalo_s=intervalo,
                 guardar_en=carpeta if incluir_muestras else None,
                 contexto_video=metadatos['contexto_video'], max_duracion_s=10.5,
+                **opciones_vistas,
             )
             # Identificacion estable del fotograma en la secuencia.
             for r in resultado.get('resultados', []):
@@ -185,7 +195,9 @@ def recibir_clip():
                 'interpretacion': 'Evidencias visuales para revisión; no confirma accidentes.',
             }
             if incluir_muestras:
-                respuesta['vista_previa'] = _muestras_visuales(carpeta, resultado.get('resultados', []))
+                respuesta['vista_previa'] = _muestras_visuales(
+                    carpeta, resultado.get('resultados', []), max_muestras=54 if incluir_mejorada else 30,
+                    incluir_mejorada=incluir_mejorada)
             return jsonify(respuesta)
     except ValueError as exc:
         return _error_conocido(exc)
