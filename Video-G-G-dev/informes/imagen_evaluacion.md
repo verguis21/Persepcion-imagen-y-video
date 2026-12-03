@@ -1,115 +1,134 @@
 # Evaluación del módulo Imagen — integrante C
 
+**Estado:** piloto experimental con referencias preliminares. Esta reserva se reutilizó para comparar rondas. La validación final requiere grabaciones nuevas y revisión independiente de las etiquetas. Véase el [estado de la Parte C y el plan de integración](parte_c_piloto_agrupado.md).
+
 **Datos:** solo videos originales separados para prueba (sin reutilizar entrenamiento).
-**Videos de prueba:** WhatsApp Video 2026-10-09 at 10.25.03 PM (1), WhatsApp Video 2026-10-09 at 10.25.04 PM (1), WhatsApp Video 2026-10-09 at 6.39.20 PM, WhatsApp Video 2026-10-17 at 10.01.55 AM, WhatsApp Video 2026-11-27 at 10.23.50 PM, WhatsApp Video 2026-11-27 at 10.23.50 PM (1), WhatsApp Video 2026-11-27 at 10.23.51 PM (2), WhatsApp Video 2026-11-27 at 10.23.52 PM (1), WhatsApp Video 2026-11-27 at 10.23.54 PM (1), WhatsApp Video 2026-11-27 at 10.59.46 PM, WhatsApp Video 2026-11-27 at 10.59.47 PM, WhatsApp Video 2026-11-27 at 9.43.56 PM, WhatsApp Video 2026-11-27 at 9.45.30 PM
+**Videos de prueba:** WhatsApp Video 2026-10-09 at 10.25.03 PM (1), WhatsApp Video 2026-10-09 at 10.25.04 PM, WhatsApp Video 2026-10-10 at 11.30.33 AM, WhatsApp Video 2026-11-27 at 10.23.51 PM (1), WhatsApp Video 2026-11-27 at 10.23.51 PM (3), WhatsApp Video 2026-11-27 at 10.23.52 PM, WhatsApp Video 2026-11-27 at 10.23.52 PM (3), WhatsApp Video 2026-11-27 at 10.23.53 PM (1), WhatsApp Video 2026-11-27 at 10.23.54 PM (2), WhatsApp Video 2026-11-27 at 10.23.55 PM (2), WhatsApp Video 2026-11-27 at 10.23.55 PM (3), WhatsApp Video 2026-11-27 at 10.59.47 PM (1)
 **Detección doble habilitada:** no
 
 ## 1. Posturas: SVM frente a regla actual
 
 ### SVM (HOG + LBP)
-Aciertos: 102 de 128 (79.7 %).
-F1 macro: 0.338.
+Aciertos: 85 de 111 (76.6 %).
+F1 macro: 0.350.
 
 | Etiqueta real | erguida | inclinada | agachada_o_sentada | horizontal | no_evaluable | no_disponible | no_detectada |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| erguida | 91 | 12 | 0 | 0 | 0 | 0 | 0 |
-| inclinada | 11 | 11 | 0 | 0 | 0 | 0 | 0 |
-| agachada_o_sentada | 0 | 2 | 0 | 0 | 0 | 0 | 0 |
-| horizontal | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| erguida | 74 | 11 | 0 | 0 | 0 | 0 | 0 |
+| inclinada | 4 | 11 | 0 | 0 | 0 | 0 | 0 |
+| agachada_o_sentada | 6 | 3 | 0 | 0 | 0 | 0 | 0 |
+| horizontal | 0 | 2 | 0 | 0 | 0 | 0 | 0 |
 
 | Clase | Recall |
 |---|---|
-| erguida | 91 de 103 (88.3 %) |
-| inclinada | 11 de 22 (50.0 %) |
-| agachada_o_sentada | 0 de 2 (0.0 %) |
-| horizontal | 0 de 1 (0.0 %) |
+| erguida | 74 de 85 (87.1 %) |
+| inclinada | 11 de 15 (73.3 %) |
+| agachada_o_sentada | 0 de 9 (0.0 %) |
+| horizontal | 0 de 2 (0.0 %) |
 
 ![Matriz de confusión](imagen_evaluacion_matriz_svm.png)
 
 ### Regla de pose
-Aciertos: 100 de 128 (78.1 %).
-F1 macro: 0.222.
+Aciertos: 85 de 111 (76.6 %).
+F1 macro: 0.466.
 
 | Etiqueta real | erguida | inclinada | agachada_o_sentada | horizontal | no_evaluable | no_disponible | no_detectada |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| erguida | 100 | 0 | 0 | 1 | 2 | 0 | 0 |
-| inclinada | 20 | 0 | 0 | 2 | 0 | 0 | 0 |
-| agachada_o_sentada | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
-| horizontal | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| erguida | 83 | 0 | 0 | 0 | 2 | 0 | 0 |
+| inclinada | 15 | 0 | 0 | 0 | 0 | 0 | 0 |
+| agachada_o_sentada | 9 | 0 | 0 | 0 | 0 | 0 | 0 |
+| horizontal | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
 
 | Clase | Recall |
 |---|---|
-| erguida | 100 de 103 (97.1 %) |
-| inclinada | 0 de 22 (0.0 %) |
-| agachada_o_sentada | 0 de 2 (0.0 %) |
-| horizontal | 0 de 1 (0.0 %) |
+| erguida | 83 de 85 (97.6 %) |
+| inclinada | 0 de 15 (0.0 %) |
+| agachada_o_sentada | 0 de 9 (0.0 %) |
+| horizontal | 2 de 2 (100.0 %) |
 
 ![Matriz de confusión](imagen_evaluacion_matriz_regla.png)
 
-**Referencia trivial (siempre erguida):** 103 de 128 (80.5 %).
+**Referencia trivial (siempre erguida):** 85 de 111 (76.6 %).
 **Limitación de la regla:** no predice `agachada_o_sentada`.
 Las columnas `no_detectada`, `no_evaluable` y `no_disponible` conservan errores en lugar de ocultarlos.
 **Etiquetas no_se_ve excluidas:** 0.
-**Falsos positivos (afiches/fotos) excluidos:** 2.
-**Personas etiquetadas sin correspondencia IoU ≥ 0,5:** 12.
-**Personas sin fila de detector (según conteos manuales):** 0.
+**Falsos positivos (afiches/fotos) excluidos:** 0.
+**Filas de persona sin correspondencia IoU ≥ 0,5:** 0.
+**Personas sin fila de detector (según conteos manuales):** 1.
+
+### Cobertura de las etiquetas de referencia
+
+| Campo | Referencias utilizables |
+|---|---:|
+| Postura | 111 de 312 filas de persona |
+| Celular en mano | 13 de 312 filas de persona |
+| Contacto con pasamanos | 11 de 312 filas de persona |
+| Calidad visual | 15 de 191 fotogramas |
+| Conteo de personas | 33 de 191 fotogramas |
+| Conteo de celulares | 5 de 191 fotogramas |
+
+Fotogramas del CSV sin correspondencia temporal: 0.
 
 ## 2. Celular en mano
 
 Precisión: 0 de 0 (no evaluable).
-Recall: 0 de 0 (no evaluable).
-Filas con etiqueta de objeto: 0.
+Recall: 0 de 8 (0.0 %).
+Filas con etiqueta de objeto: 13.
 
 ## 3. Contacto con pasamanos
 
-Exactitud: 0 de 0 (no evaluable).
-Recall de ausencia de contacto (`no`): 0 de 0 (no evaluable).
-Predicciones `no_evaluable`: 0.
+Exactitud: 6 de 11 (54.5 %).
+Clips con calibración: 3 de 14.
+Exactitud en clips calibrados: 6 de 6 (100.0 %).
+Recall de ausencia de contacto (`no`): 1 de 6 (16.7 %).
+Predicciones `no_evaluable`: 5.
+Personas de referencia sin detección emparejada: 0.
+Etiquetas `no_se_ve` excluidas: 0.
 
 ## 4. Calidad visual
 
-**Nítidas:** Sin datos.
+**Nítidas:** mediana 186.06; rango 152.92–536.18 (n=15).
 **Borrosas:** Sin datos.
 ![Histograma de nitidez](imagen_evaluacion_histograma_nitidez.png)
 
 ## 5. Tiempos y detección doble
 
-Clips analizados: 30.
-Fotogramas analizados: 545.
-Tiempo medio por clip: 11953.5 ms.
-Tiempo medio estimado por fotograma: 658.0 ms (tiempo total de análisis / fotogramas; incluye sobrecarga por clip).
+Clips analizados: 14.
+Fotogramas analizados: 191.
+Tiempo medio por clip: 14472.8 ms.
+Tiempo medio estimado por fotograma: 1060.8 ms (tiempo total de análisis / fotogramas; incluye sobrecarga por clip).
 Detecciones solo tras restauración: 0 en 0 fotogramas.
 
 ## 6. Casos a revisar (sin incluir imágenes de personas)
 
-| Fotograma | Etiqueta real | Predicción SVM |
+| Clip y fotograma | Etiqueta real | Predicción SVM |
 |---|---|---|
-| `datos_propios/fotogramas/WhatsApp Video 2026-10-09 at 10.25.03 PM (1)/frame_006.jpg` | inclinada | erguida |
-| `datos_propios/fotogramas/WhatsApp Video 2026-10-09 at 10.25.04 PM (1)/frame_005.jpg` | agachada_o_sentada | inclinada |
-| `datos_propios/fotogramas/WhatsApp Video 2026-10-09 at 10.25.04 PM (1)/frame_006.jpg` | horizontal | erguida |
-| `datos_propios/fotogramas/WhatsApp Video 2026-10-09 at 10.25.04 PM (1)/frame_007.jpg` | inclinada | erguida |
-| `datos_propios/fotogramas/WhatsApp Video 2026-10-17 at 10.01.55 AM_s01/frame_010.jpg` | inclinada | erguida |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.50 PM_s01/frame_003.jpg` | erguida | inclinada |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.50 PM_s01/frame_011.jpg` | inclinada | erguida |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.50 PM_s01/frame_014.jpg` | inclinada | erguida |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.50 PM_s01/frame_017.jpg` | inclinada | erguida |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.51 PM (2)/frame_006.jpg` | erguida | inclinada |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.51 PM (2)/frame_008.jpg` | erguida | inclinada |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.51 PM (2)/frame_009.jpg` | erguida | inclinada |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.51 PM (2)/frame_011.jpg` | inclinada | erguida |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.51 PM (2)/frame_013.jpg` | inclinada | erguida |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.52 PM (1)/frame_003.jpg` | erguida | inclinada |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.52 PM (1)/frame_005.jpg` | inclinada | erguida |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.52 PM (1)/frame_006.jpg` | agachada_o_sentada | inclinada |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.52 PM (1)/frame_007.jpg` | inclinada | erguida |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.52 PM (1)/frame_009.jpg` | inclinada | erguida |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.54 PM (1)_s01/frame_007.jpg` | erguida | inclinada |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.54 PM (1)_s01/frame_008.jpg` | erguida | inclinada |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.23.54 PM (1)_s01/frame_009.jpg` | erguida | inclinada |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.59.46 PM_s09/frame_009.jpg` | erguida | inclinada |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 10.59.46 PM_s11/frame_009.jpg` | erguida | inclinada |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 9.45.30 PM/frame_003.jpg` | erguida | inclinada |
-| `datos_propios/fotogramas/WhatsApp Video 2026-11-27 at 9.45.30 PM/frame_004.jpg` | erguida | inclinada |
+| `WhatsApp Video 2026-10-09 at 10.25.03 PM (1)/frame_006.jpg` | inclinada | erguida |
+| `WhatsApp Video 2026-10-09 at 10.25.04 PM/frame_006.jpg` | horizontal | inclinada |
+| `WhatsApp Video 2026-10-09 at 10.25.04 PM/frame_009.jpg` | horizontal | inclinada |
+| `WhatsApp Video 2026-11-27 at 10.23.51 PM (1)/frame_002.jpg` | erguida | inclinada |
+| `WhatsApp Video 2026-11-27 at 10.23.51 PM (3)_s01/frame_015.jpg` | agachada_o_sentada | inclinada |
+| `WhatsApp Video 2026-11-27 at 10.23.51 PM (3)_s01/frame_016.jpg` | agachada_o_sentada | inclinada |
+| `WhatsApp Video 2026-11-27 at 10.23.51 PM (3)_s01/frame_019.jpg` | agachada_o_sentada | inclinada |
+| `WhatsApp Video 2026-11-27 at 10.23.51 PM (3)_s02/frame_003.jpg` | agachada_o_sentada | erguida |
+| `WhatsApp Video 2026-11-27 at 10.23.51 PM (3)_s02/frame_006.jpg` | agachada_o_sentada | erguida |
+| `WhatsApp Video 2026-11-27 at 10.23.51 PM (3)_s02/frame_007.jpg` | agachada_o_sentada | erguida |
+| `WhatsApp Video 2026-11-27 at 10.23.52 PM (3)/frame_001.jpg` | erguida | inclinada |
+| `WhatsApp Video 2026-11-27 at 10.23.52 PM (3)/frame_002.jpg` | erguida | inclinada |
+| `WhatsApp Video 2026-11-27 at 10.23.52 PM (3)/frame_003.jpg` | erguida | inclinada |
+| `WhatsApp Video 2026-11-27 at 10.23.52 PM (3)/frame_004.jpg` | erguida | inclinada |
+| `WhatsApp Video 2026-11-27 at 10.23.52 PM (3)/frame_005.jpg` | erguida | inclinada |
+| `WhatsApp Video 2026-11-27 at 10.23.52 PM (3)/frame_006.jpg` | erguida | inclinada |
+| `WhatsApp Video 2026-11-27 at 10.23.52 PM/frame_001.jpg` | agachada_o_sentada | erguida |
+| `WhatsApp Video 2026-11-27 at 10.23.52 PM/frame_003.jpg` | agachada_o_sentada | erguida |
+| `WhatsApp Video 2026-11-27 at 10.23.52 PM/frame_005.jpg` | agachada_o_sentada | erguida |
+| `WhatsApp Video 2026-11-27 at 10.23.53 PM (1)/frame_003.jpg` | erguida | inclinada |
+| `WhatsApp Video 2026-11-27 at 10.23.53 PM (1)/frame_015.jpg` | inclinada | erguida |
+| `WhatsApp Video 2026-11-27 at 10.23.54 PM (2)_s01/frame_001.jpg` | inclinada | erguida |
+| `WhatsApp Video 2026-11-27 at 10.23.54 PM (2)_s01/frame_011.jpg` | inclinada | erguida |
+| `WhatsApp Video 2026-11-27 at 10.23.54 PM (2)_s01/frame_013.jpg` | erguida | inclinada |
+| `WhatsApp Video 2026-11-27 at 10.23.54 PM (2)_s01/frame_018.jpg` | erguida | inclinada |
+| `WhatsApp Video 2026-11-27 at 10.23.55 PM (3)/frame_014.jpg` | erguida | inclinada |
 
 ## 7. Limitaciones
 

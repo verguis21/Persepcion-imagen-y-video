@@ -29,6 +29,7 @@ def main():
     parser = argparse.ArgumentParser(description='Evidencia y lamina de demostracion para un clip.')
     parser.add_argument('clip', help='Clip de hasta 10 segundos')
     parser.add_argument('--camara', default='camara_local', help='camara_id pactado con Video (para la calibracion)')
+    parser.add_argument('--carpeta-calibraciones', type=Path, default=Path('configs/escena'))
     parser.add_argument('--modelo', default='runs/imagen/postura_svm.joblib')
     parser.add_argument('--intervalo', type=float, default=1.0)
     parser.add_argument('--salida', default='runs/imagen/demo')
@@ -51,7 +52,7 @@ def main():
         modelo = cargar_modelo(Path(args.modelo))
     except ImportError:
         print('Clasificador de postura aun no programado: se usa solo la regla de pose.')
-    calibracion = cargar_calibracion(args.camara)
+    calibracion = cargar_calibracion(args.camara, args.carpeta_calibraciones)
     if calibracion is None:
         print(f"Sin calibracion para la camara '{args.camara}': escalones y pasamanos saldran vacios.")
 

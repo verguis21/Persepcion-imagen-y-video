@@ -116,3 +116,35 @@ El comando de consolidación requiere una ruta de salida nueva. Para incorporar 
 Se reprocesaron 11 fotogramas de cinco grabaciones de la reserva piloto. Contenían ocho referencias positivas de dos grabaciones y cinco negativas. Las variantes original, adaptativa, CLAHE, gamma y restauración normal emparejaron las 13 personas y recuperaron cero celulares en mano. La restauración normal no se activó en esos fotogramas. Al forzar reducción de ruido y enfoque se aplicaron ambas operaciones a los 11 fotogramas. El resultado siguió siendo cero aciertos y apareció un falso positivo.
 
 Se conserva la configuración del detector. El experimento y su resultado están en `runs/imagen/piloto_integral/comparar_celular.py` y `runs/imagen/piloto_integral/comparacion_celular_variantes.json`. Para comprobar el problema en una reserva independiente hacen falta tomas nuevas con un celular claramente visible y controles con las manos vacías u objetos distintos, repartidos entre grabaciones. El resultado actual describe un fallo del detector en esta muestra.
+
+## Cierre del plan e integración posterior
+
+| Criterio de la Parte C | Estado |
+|---|---|
+| Preparación y trazabilidad | CSV, clips, grupos por grabación y control de copias exactas operativos. La reserva final requiere grabaciones independientes. |
+| Clasificador propio | HOG, LBP y SVM entrenados. El piloto obtuvo F1 macro de 0,350 y falló en las dos posturas minoritarias de prueba. |
+| Evaluación e informe | Matrices y métricas reproducibles. La copia de consulta está en `informes/imagen_evaluacion.md`. Los resultados corresponden al piloto. |
+| Calidad, celular y pasamanos | Hay mediciones preliminares. Faltan muestras borrosas confirmadas, una evaluación independiente del celular y calibración de las vistas que se usarán en la siguiente prueba. |
+| Control de anotación | La auditoría ciega está preparada. Al verificarla había 0 de 40 respuestas. |
+| Demostración y contrato | La API local entrega JSON válido con `imagen-evidencia-1.0`. Falta verificar que el componente de Predicción de la entrega final lo consuma. |
+
+La comparación prevista en el paso 3 se ejecutó con 33 fotogramas con conteo preliminar. La imagen original, la adaptativa y la restaurada recuperaron 50 de 51 personas y 0 de 2 fotogramas positivos de celular. Con esta muestra se mantiene apagada la detección doble. Los resultados quedaron en `runs/imagen/piloto_integral/restauracion_plan/`.
+
+La demo calibrada se ejecutó con `scripts.imagen_demo` y el modelo del piloto. Generó una lámina y un JSON validado de cinco fotogramas en `runs/imagen/piloto_integral/demo_plan_calibrada/`. Pasaron las 155 pruebas del repositorio.
+
+Para la defensa de C, la unidad de división es la grabación completa porque varios cuadros consecutivos comparten persona, cámara y fondo. Los descriptores HOG resumen los bordes y LBP la textura del recorte; el SVM aprende con esos valores. El F1 macro y el recall por clase dejan ver el resultado de las posturas minoritarias aunque la postura erguida domine el conjunto.
+
+### Partes A y B en Git
+
+`master` ya contiene código de A para calidad, restauración y evidencia, y de B para escena, pasamanos y relaciones persona–objeto. La rama publicada `origin/dev-andre` en `58fcaeee` reorganiza esos archivos y varios puntos de entrada. La simulación contra `master` reportó conflictos en `app/imagen_web/integracion.py` y `app/modulo_imagen/salida/evidencia.py`. La rama también incorpora un CSV en `datos_propios/`; debe distinguirse del CSV local antes de una unión. La simulación no modificó `master`.
+
+Al recibir las ramas definitivas de A y B, contrastar su código con el que ya está en `master` y hacer la unión en una rama de integración. Revisar primero el esquema de evidencia, las rutas HTTP, las calibraciones, los nombres de módulos y la forma en que Predicción consume el JSON. Verificar el flujo con un clip real, el laboratorio y las pruebas automatizadas antes de actualizar `master`.
+
+### Despliegue web y móvil
+
+| Entrega | Base disponible | Trabajo pendiente |
+|---|---|---|
+| Web | Panel Flask, captura de navegador, carga de archivos, alertas y laboratorio de Imagen. | Integrar la evidencia con Video/Predicción, validar sesión y acceso a medios, empaquetar dependencias y pesos, configurar HTTPS, registros y retención, y medir concurrencia y latencia en el servidor elegido. |
+| App móvil | Contrato JSON de Imagen y rutas locales que permiten probar el backend. | Definir Android y/o iOS y decidir si basta una web instalable. Compartir la API con el panel y probar permisos de cámara, captura, pérdida de conexión, reintentos y acceso a evidencias desde un dispositivo. |
+
+La primera entrega web puede ser un piloto privado. La capacidad de inferencia en vivo se debe medir tras integrar, porque la corrida actual de Imagen procesa clips y tarda aproximadamente 0,9 s por fotograma en esta máquina. El tipo de cliente móvil y el destino web se deciden con el entorno y los requisitos de la entrega.
