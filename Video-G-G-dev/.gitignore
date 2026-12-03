@@ -14,6 +14,9 @@ datos_propios/*
 !datos_propios/etiquetas.csv
 !datos_propios/clips_prueba.txt
 
+# Datos locales del piloto: grabaciones, fotogramas, etiquetas y respaldos.
+/datos_nuevos_c/
+
 # --- Datasets generados por los scripts de preparacion ---
 # Contienen symlinks a las imagenes originales mas los labels reescritos y
 # los .cache de Ultralytics. Todo es reproducible con:

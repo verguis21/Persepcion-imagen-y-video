@@ -1,2 +1,4 @@
+.venv/
 .venv_imagen/
+.serena/
 __pycache__/
