@@ -62,8 +62,8 @@
     </section>
     <div id="selector-vista" class="filtros vistas-comparacion" aria-label="Vista de comparación">
       <button type="button" data-vista="deteccion" class="activo" aria-pressed="true" disabled>Detección y postura</button>
-      <button type="button" data-vista="mejorada" aria-pressed="false" disabled>Imagen procesada</button>
-      <button type="button" data-vista="grises" aria-pressed="false" disabled>Escala de grises</button>
+      <button type="button" data-vista="mejorada" aria-pressed="false" disabled>Mejora de calidad</button>
+      <button type="button" data-vista="contornos" aria-pressed="false" disabled>Mapa de contornos</button>
     </div>
     <div class="columnas">
       <section class="panel">
@@ -81,6 +81,7 @@
         <div class="encabezado"><h2>Evidencias del fotograma</h2><span id="instante" class="etiqueta">—</span></div>
         <div id="estado-frame" class="estado-frame">Sin fotograma seleccionado</div>
         <div id="resumen">Todavía no hay observaciones para mostrar.</div>
+        <p id="falsos-positivos" class="dato-nota" hidden></p>
         <h3>Señales visuales explicadas</h3><div id="senales" class="senales"><p class="descripcion">Todavía no hay resultados.</p></div>
         <h3>Objetos detectados por YOLO</h3><div id="lista-objetos" class="chips">—</div>
         <h3>Diagnóstico de calidad y correcciones</h3><div class="comparacion-metricas" id="detalle-calidad">Esperando datos.</div>

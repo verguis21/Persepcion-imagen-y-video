@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 let respuestaActual = null, archivoUrl = null, fotoActual = null, filtroActual = 'todos';
 let vistasActuales = {}, vistaActiva = 'deteccion', muestraActiva = null, muestrasVisibles = [];
-const VISTAS = {deteccion:'Detección y postura', mejorada:'Imagen procesada', grises:'Escala de grises'};
+const VISTAS = {deteccion:'Detección y postura', mejorada:'Mejora de calidad', contornos:'Mapa de contornos'};
 const CLASES = {person:'Persona', 'cell phone':'Celular', backpack:'Mochila', handbag:'Bolso',
   suitcase:'Maleta', bottle:'Botella', cup:'Vaso', chair:'Silla'};
 const buenNumero = v => typeof v === 'number' && Number.isFinite(v);
@@ -16,27 +16,27 @@ function estadoImagen(id, data) {
 }
 function mostrarVista() {
   const imagen = $('anotada');
-  const grises = vistaActiva === 'grises';
-  const data = grises ? vistasActuales.original : vistasActuales[vistaActiva];
+  const data = vistasActuales[vistaActiva];
   estadoImagen('anotada', data);
-  imagen.classList.toggle('en-grises', grises);
   imagen.alt = VISTAS[vistaActiva];
   texto('titulo-comparacion', VISTAS[vistaActiva]);
   for (const boton of $('selector-vista').querySelectorAll('button')) {
     const vista = boton.dataset.vista;
-    boton.disabled = !(vista === 'grises' ? vistasActuales.original : vistasActuales[vista]);
+    boton.disabled = !vistasActuales[vista];
     boton.classList.toggle('activo', vista === vistaActiva);
     boton.setAttribute('aria-pressed', String(vista === vistaActiva));
   }
-  const operaciones = fotoActual?.preprocesamiento?.operaciones;
+  const calidad = vistaActiva === 'deteccion' ? fotoActual?.preprocesamiento : fotoActual?.vista_calidad;
+  const operaciones = calidad?.operaciones;
   const aplicado = !fotoActual ? '' : operaciones?.length
     ? `Correcciones aplicadas: ${operaciones.join(', ')}.`
     : 'El procesamiento conservó la imagen sin correcciones.';
-  texto('estado-procesamiento', grises ? 'Vista en grises para inspección. El detector trabaja con la imagen en color.' : aplicado);
+  texto('estado-procesamiento', vistaActiva === 'contornos'
+    ? 'Bordes calculados en grises sobre la imagen de calidad. ' + aplicado : aplicado);
 }
-function configurarVistas(original, deteccion, mejorada) {
-  vistasActuales = {original, deteccion, mejorada};
-  if (vistaActiva === 'mejorada' && !mejorada) vistaActiva = 'deteccion';
+function configurarVistas(original, deteccion, mejorada, contornos) {
+  vistasActuales = {original, deteccion, mejorada, contornos};
+  if (!vistasActuales[vistaActiva]) vistaActiva = 'deteccion';
   estadoImagen('original', original);
   mostrarVista();
 }
@@ -53,7 +53,7 @@ function estadoDe(r) {
   return r?.nivel_revision_visual || (señales(r).some(s=>s.nivel==='revision')?'revision':señales(r).some(s=>s.nivel==='observacion')?'observacion':'informativo');
 }
 function calidadD(r) {
-  const p=r?.preprocesamiento || {}, a=p.antes||r?.calidad_original||{}, d=p.despues||{};
+  const p=r?.vista_calidad || r?.preprocesamiento || {}, a=p.antes||r?.calidad_original||{}, d=p.despues||{};
   const zona=$('detalle-calidad');zona.replaceChildren();
   const matriz=document.createElement('div');matriz.className='lista-datos';
   matriz.append(celda('Indicador', 'Antes  →  Después'));
@@ -83,6 +83,11 @@ function mostrarDetalle(r,indice) {
   const nivel=estadoDe(r), estado=$('estado-frame');estado.className=`estado-frame ${nivel}`;
   estado.textContent=etiqueta(nivel)+' · EVIDENCIA VISUAL';
   texto('resumen', `${(r.personas||[]).length} personas detectadas, ${(r.poses_sin_asociar||[]).length} poses sin asociar, ${(r.celulares||[]).length} celulares, ${(r.otros_objetos||[]).length} otros objetos. Marcha inestable: no evaluada.`);
+  const descartes = r.falsos_positivos?.length || 0;
+  $('falsos-positivos').hidden = descartes === 0;
+  texto('falsos-positivos', descartes === 1
+    ? 'Falso positivo descartado: cartel reconocido.'
+    : `${descartes} falsos positivos descartados en el cartel reconocido.`);
   const avisos=$('senales');avisos.replaceChildren();
   for(const s of señales(r)){
     const bloque=document.createElement('article');bloque.className=`senal ${s.nivel||'informativo'}`;
@@ -111,6 +116,7 @@ function seleccionarMuestra(muestra) {
     $('detalle-calidad').replaceChildren();
     $('detalle-tiempo').replaceChildren();
     $('advertencias').replaceChildren();
+    $('falsos-positivos').hidden = true;
     texto('json-dato', '{}');
     $('descargar-frame').disabled = true;
     actualizarNavegacion();
@@ -118,7 +124,7 @@ function seleccionarMuestra(muestra) {
   }
   const r=respuestaActual?.resultado_clip?.resultados?.[muestra.indice_resultado];
   mostrarDetalle(r,muestra.indice_resultado);
-  configurarVistas(muestra.original, muestra.anotada, muestra.mejorada);
+  configurarVistas(muestra.original, muestra.anotada, muestra.mejorada, muestra.contornos);
   for (const boton of $('muestras').querySelectorAll('.muestra')) {
     const activa = Number(boton.dataset.indice) === muestra.indice_resultado;
     boton.classList.toggle('activo', activa);
@@ -196,7 +202,7 @@ function mostrarResultado(res) {
   }else{
     $('seleccion-panel').hidden=true;
     const r=res.resultado_imagen||{}; mostrarDetalle(r,0);
-    configurarVistas(archivoUrl, res.imagen_anotada, res.imagen_mejorada);
+    configurarVistas(archivoUrl, res.imagen_anotada, res.imagen_mejorada, res.imagen_contornos);
     texto('total','1');texto('alertas',estadoDe(r)==='revision'?'1':'0');texto('rescatados','0');
     texto('tiempo',`${num(r.tiempo_procesamiento_ms,0)} ms`);
     texto('objetos',`${(r.celulares||[]).length} / ${(r.otros_objetos||[]).length}`);

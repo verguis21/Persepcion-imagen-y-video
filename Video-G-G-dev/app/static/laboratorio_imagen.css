@@ -23,7 +23,6 @@
 .clip-original { margin-top: 8px; color: var(--muted); font-size: 13px; }
 .clip-original summary { cursor: pointer; margin-bottom: 8px; }
 .vistas-comparacion { margin: 16px 0 8px; }
-.visor img.en-grises { filter: grayscale(1); }
 #estado-procesamiento { min-height: 1.4em; margin: 9px 0 0; }
 button:focus-visible, summary:focus-visible, .muestras:focus-visible { outline: 2px solid var(--turquesa); outline-offset: 2px; }
 @media(max-width: 600px) {
