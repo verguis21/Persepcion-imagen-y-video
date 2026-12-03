@@ -28,6 +28,20 @@ Para exponerla en la red local (p. ej. desde el móvil):
 ./venv/bin/python app/server.py --host 0.0.0.0 --port 5000
 ```
 
+## Piloto local de Imagen (Parte C)
+
+Para probar el contrato de Imagen con el modelo experimental, ejecutar desde `Video-G-G-dev` en Windows:
+
+```powershell
+.\.venv_imagen\Scripts\python.exe -m app.servidor_imagen_integrado --modelo-postura runs/imagen/piloto_integral/postura_svm.joblib --carpeta-calibraciones datos_nuevos_c/revision_pendiente/calibraciones
+```
+
+El laboratorio está en `http://127.0.0.1:5051/imagen/laboratorio`. El servidor de prueba escucha en esta computadora. `Ctrl+C` detiene una instancia iniciada en primer plano. Si el puerto está en uso, puedes seleccionar otro con `--puerto`.
+
+Los pesos `yolo11n.pt` y `yolo11n-pose.pt`, el SVM y las calibraciones experimentales son archivos locales. La reproducción del SVM está descrita en `informes/parte_c_piloto_agrupado.md`. Para otro equipo, crear primero el entorno con `instalar_imagen.ps1` y comprobar las dependencias y pesos en ese entorno. La prueba local se ejecutó con el entorno existente de Python 3.12.15, OpenCV 5.0.0.93 y Ultralytics 8.4.174.
+
+La ruta `GET /api/imagen/v1/salud` comprueba que el servidor responde. Para comprobar inferencia, enviar un clip de hasta 10,5 s a `POST /api/imagen/v1/evidencia` con el campo multipart `clip` y el JSON de `metadatos` con un `clip_id` y el `camara_id` de esa vista. La respuesta debe usar `imagen-evidencia-1.0`. La comprobación del piloto se hizo con la cámara `piloto_descanso`.
+
 ## Modos de prueba
 
 **Imagen** — sube un frame y obtienes la imagen anotada, el desglose de

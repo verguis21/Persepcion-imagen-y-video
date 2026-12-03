@@ -376,7 +376,7 @@ def crear_enriquecedor(*, modelo_postura=None, calibracion=None, modo='adaptativ
 
 def evidencia_de_clip(ruta_clip, *, clip_id=None, camara_id='camara_local', contexto_video=None,
                       modo='adaptativo', intervalo_s=1.0, modelo_postura=None, calibracion=None,
-                      deteccion_doble=None) -> dict:
+                      deteccion_doble=None, registro_modelo=None) -> dict:
     """Analiza un clip y devuelve el JSON imagen-evidencia-1.0 ya validado.
 
     No carga por su cuenta ni modelo ni calibracion: los pasa quien llama.
@@ -398,12 +398,18 @@ def evidencia_de_clip(ruta_clip, *, clip_id=None, camara_id='camara_local', cont
     if modelo_postura is None:
         evidencia['limitaciones'].append('Clasificador de postura propio no disponible; solo regla de pose.')
     else:
-        registro = Path('runs/imagen/postura_svm.json')
+        registro = Path(registro_modelo) if registro_modelo is not None else Path('runs/imagen/postura_svm.json')
         detalle = ''
         if registro.is_file():
             try:
                 info = json.loads(registro.read_text(encoding='utf-8'))
-                detalle = f" con {info.get('filas')} filas de {info.get('clips')} clips propios"
+                if not isinstance(info, dict):
+                    raise ValueError('Registro de postura inválido')
+                filas = info.get('filas_originales_entrenamiento', info.get('filas'))
+                if isinstance(filas, int):
+                    detalle = f' con {filas} filas originales de entrenamiento'
+                if info.get('piloto_solo_etiquetadas'):
+                    detalle += ' (piloto experimental)'
             except (ValueError, OSError):
                 detalle = ''
         evidencia['limitaciones'].append(f'Clasificador de postura entrenado{detalle}; ver informe de evaluación.')

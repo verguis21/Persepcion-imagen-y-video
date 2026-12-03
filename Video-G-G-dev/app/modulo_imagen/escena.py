@@ -25,7 +25,12 @@ LARGO_MINIMO_REL = 0.25      # una linea cuenta si mide al menos 25 % del ancho 
 
 def cargar_calibracion(camara_id, carpeta=CARPETA_CALIBRACION):
     """Lee configs/escena/<camara_id>.json. Devuelve None si no existe."""
-    ruta = Path(carpeta) / f'{camara_id}.json'
+    if not camara_id or camara_id in ('.', '..') or any(c in camara_id for c in ('/', '\\', ':')):
+        raise ValueError('camara_id debe ser un nombre de cámara')
+    carpeta = Path(carpeta).resolve()
+    ruta = (carpeta / f'{camara_id}.json').resolve()
+    if ruta.parent != carpeta:
+        raise ValueError('La calibración debe estar dentro de su carpeta')
     if not ruta.is_file():
         return None
     return json.loads(ruta.read_text(encoding='utf-8'))

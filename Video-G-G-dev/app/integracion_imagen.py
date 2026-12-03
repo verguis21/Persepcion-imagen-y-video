@@ -209,21 +209,25 @@ def recibir_clip_evidencia():
     ruta = None
     try:
         from .modulo_imagen.evidencia import evidencia_de_clip
-        from .modulo_imagen.escena import cargar_calibracion
+        from .modulo_imagen.escena import CARPETA_CALIBRACION, cargar_calibracion
+        modelo_configurado = current_app.config.get('IMAGEN_MODELO_POSTURA')
+        ruta_modelo = Path(modelo_configurado) if modelo_configurado else None
         modelo = None
         try:
             # El clasificador propio es la pieza de C; si aun no existe, se sigue sin el.
             from .modulo_imagen.clasificador_postura import cargar_modelo
-            modelo = cargar_modelo()
+            modelo = cargar_modelo(ruta_modelo) if ruta_modelo is not None else cargar_modelo()
         except ImportError:
             modelo = None
         with tempfile.NamedTemporaryFile(suffix=extension, prefix='imagen_', delete=False) as f:
             f.write(contenido)
             ruta = Path(f.name)
+        carpeta = current_app.config.get('IMAGEN_CARPETA_CALIBRACIONES', CARPETA_CALIBRACION)
         evidencia = evidencia_de_clip(
             ruta, clip_id=metadatos['clip_id'], camara_id=metadatos['camara_id'],
             contexto_video=metadatos['contexto_video'], modo=modo, intervalo_s=intervalo,
-            modelo_postura=modelo, calibracion=cargar_calibracion(metadatos['camara_id']))
+            modelo_postura=modelo, calibracion=cargar_calibracion(metadatos['camara_id'], carpeta),
+            registro_modelo=ruta_modelo.with_suffix('.json') if ruta_modelo is not None else None)
         return jsonify(evidencia)
     except ValueError as exc:
         return _error_conocido(exc)

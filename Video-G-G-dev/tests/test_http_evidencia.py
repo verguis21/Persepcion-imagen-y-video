@@ -61,3 +61,33 @@ def test_evidencia_rechaza_extension_e_intervalo(web, evidencia_falsa):
     assert web.post('/api/imagen/v1/evidencia', data=_peticion(intervalo_s='9'),
                     content_type='multipart/form-data').status_code == 400
     assert evidencia_falsa == []
+
+
+def test_evidencia_utiliza_modelo_y_calibracion_configurados(web, evidencia_falsa, monkeypatch, tmp_path):
+    from app.modulo_imagen import clasificador_postura
+
+    ruta = tmp_path / 'piloto.joblib'
+    modelo = object()
+    def cargar(ruta_modelo):
+        assert ruta_modelo == ruta
+        return modelo
+
+    calibracion = {'camara_id': 'escalera_g'}
+    (tmp_path / 'escalera_g.json').write_text(json.dumps(calibracion), encoding='utf-8')
+    monkeypatch.setattr(clasificador_postura, 'cargar_modelo', cargar)
+    monkeypatch.setitem(app.config, 'IMAGEN_MODELO_POSTURA', str(ruta))
+    monkeypatch.setitem(app.config, 'IMAGEN_CARPETA_CALIBRACIONES', tmp_path)
+    resp = web.post('/api/imagen/v1/evidencia', data=_peticion(), content_type='multipart/form-data')
+
+    assert resp.status_code == 200
+    _, kwargs = evidencia_falsa[0]
+    assert kwargs['modelo_postura'] is modelo
+    assert kwargs['calibracion'] == calibracion
+    assert kwargs['registro_modelo'] == ruta.with_suffix('.json')
+
+
+def test_evidencia_rechaza_identificador_de_camara_con_separadores(web, evidencia_falsa):
+    datos = _peticion(metadatos=json.dumps({'clip_id': 'demo', 'camara_id': 'grupo/escalera'}))
+    resp = web.post('/api/imagen/v1/evidencia', data=datos, content_type='multipart/form-data')
+    assert resp.status_code == 400
+    assert evidencia_falsa == []
