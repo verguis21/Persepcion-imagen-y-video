@@ -85,3 +85,28 @@ Desde `Video-G-G-dev`, estos comandos abren las copias de trabajo en los etiquet
 ```
 
 Las anotaciones quedan en esas copias hasta que se revisen. Para medir el contacto con el pasamanos, la predicción necesita una calibración que corresponda a la vista del clip. La calibración de ejemplo del repositorio corresponde a `prueba`.
+
+## Piloto con referencias de evaluación y cámaras por clip
+
+Se incorporaron las preanotaciones visuales en `datos_nuevos_c/etiquetas_piloto_integral.csv` para medir el flujo como piloto. La consolidación valida que los identificadores, los segundos y las cajas coincidan con el CSV base. Copia los campos de evaluación con valores y conserva las posturas originales. La validación final requiere confirmar estas referencias y evaluar una reserva nueva.
+
+El mapa local `datos_nuevos_c/revision_pendiente/mapa_camaras.json` aplica tres calibraciones aproximadas a sus clips correspondientes. Cada vista tiene un fotograma de referencia y una imagen con los segmentos dibujados en `revision_pendiente/calibraciones/`. Los demás clips se evalúan sin calibración. El informe distingue el desempeño del pasamanos sobre todas las referencias y sobre los clips calibrados.
+
+Para esta corrida se entrenó el SVM con 445 filas de 44 grupos. El F1 macro medio de validación cruzada fue 0,285. La reserva de 111 posturas se conservó para comparación exploratoria.
+
+El informe en `runs/imagen/piloto_integral/evaluacion/informe.md` cubre 14 clips y 191 fotogramas. El SVM obtuvo 85 de 111 posturas correctas y F1 macro de 0,350. Seguía con 0 de 9 agachadas o sentadas y 0 de 2 horizontales. La regla de pose obtuvo un F1 macro de 0,466.
+
+El piloto detectó 0 de 8 celulares en mano anotados. Al reprocesar los ocho fotogramas se emparejaron las ocho personas y el detector no devolvió cajas de celular. El diagnóstico está en `runs/imagen/piloto_integral/diagnostico_celular.json`. En pasamanos acertó 6 de 11 referencias totales y 6 de 6 en clips calibrados. Las otras cinco estuvieron sin predicción evaluable. La nitidez de los 15 fotogramas marcados como nítidos tuvo una mediana de 186,06 y un rango de 152,92 a 536,18. Estas métricas surgen de referencias preliminares y tamaños de muestra pequeños.
+
+Se validó un JSON `imagen-evidencia-1.0` generado con nueve fotogramas de un clip calibrado real y con el modelo de esta corrida. El ejemplo está en `runs/imagen/piloto_integral/evidencia_validada.json`. Pasaron 153 pruebas automatizadas.
+
+La revisión de los 14 fotogramas candidatos con menor nitidez relativa por clip no aportó referencias fiables de desenfoque global. En algunos se observa movimiento de la persona con la escena enfocada. El umbral de nitidez queda pendiente de tomas borrosas confirmadas. La auditoría ciega registra 0 respuestas de 40 hasta que una segunda persona complete su copia.
+
+```powershell
+.\.venv_imagen\Scripts\python.exe -m scripts.imagen_consolidar_revision fusionar --base datos_nuevos_c/etiquetas_revision_ampliada.csv --revision datos_nuevos_c/revision_pendiente/muestra_evaluacion_preanotada.csv --salida datos_nuevos_c/etiquetas_piloto_integral.csv
+.\.venv_imagen\Scripts\python.exe -m scripts.imagen_consolidar_revision auditar --base datos_nuevos_c/etiquetas_revision_ampliada.csv --revision datos_nuevos_c/revision_pendiente/auditoria_postura_40.csv
+.\.venv_imagen\Scripts\python.exe -m scripts.imagen_entrenar_postura --solo-etiquetadas --etiquetas datos_nuevos_c/etiquetas_piloto_integral.csv --fotogramas datos_nuevos_c/fotogramas --videos-originales datasets/escaleras/raw/Videos_nuevos --clips-prueba runs/imagen/piloto_agrupado/clips_prueba.txt --salida runs/imagen/piloto_integral/postura_svm.joblib
+.\.venv_imagen\Scripts\python.exe -m scripts.imagen_evaluar --etiquetas datos_nuevos_c/etiquetas_piloto_integral.csv --clips datos_nuevos_c/clips --clips-prueba runs/imagen/piloto_agrupado/clips_prueba.txt --modelo runs/imagen/piloto_integral/postura_svm.joblib --mapa-camaras datos_nuevos_c/revision_pendiente/mapa_camaras.json --carpeta-calibraciones datos_nuevos_c/revision_pendiente/calibraciones --salida runs/imagen/piloto_integral/evaluacion
+```
+
+El comando de consolidación requiere una ruta de salida nueva. Para incorporar una revisión posterior, indicar otro destino y usar ese CSV en el entrenamiento y la evaluación.

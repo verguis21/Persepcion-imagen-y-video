@@ -1,8 +1,10 @@
 """Paso 8: métricas de evaluación probadas sin cargar YOLO ni videos reales."""
 import csv
+import json
 from pathlib import Path
 
 import joblib
+import pytest
 
 from scripts.imagen_evaluar import crear_informe, ejecutar_evaluacion, resumir_evidencias
 from scripts.imagen_preparar_etiquetado import COLUMNAS
@@ -102,3 +104,22 @@ def test_informe_prueba_separada_y_figuras(tmp_path):
     assert (informe.parent / 'matriz_svm.png').exists()
     assert (informe.parent / 'matriz_regla.png').exists()
     assert (informe.parent / 'histograma_nitidez.png').exists()
+
+    mapa = tmp_path / 'mapa.json'
+    mapa.write_text(json.dumps({'g1_prueba': 'escalera'}), encoding='utf-8')
+    argumentos = dict(etiquetas=etiquetas, clips=clips, clips_prueba=prueba, camara=None,
+                      modelo=modelo, intervalo=0.5, salida=tmp_path / 'evaluacion',
+                      copiar_informe=False, mapa_camaras=mapa, carpeta_calibraciones=tmp_path)
+    with pytest.raises(ValueError, match='Falta calibración'):
+        ejecutar_evaluacion(**argumentos, analizar_clip=falso)
+    calibracion = {'camara_id': 'escalera', 'ancho_ref': 100, 'alto_ref': 100,
+                   'zona_escalones': [[0, 0], [5, 10], [20, 20]], 'pasamanos': [[0, 0, 5, 10]]}
+    (tmp_path / 'escalera.json').write_text(json.dumps(calibracion), encoding='utf-8')
+
+    def falso_calibrado(ruta, **kwargs):
+        assert kwargs['camara_id'] == 'escalera'
+        assert kwargs['calibracion'] == calibracion
+        return falso(ruta, **kwargs)
+
+    informe = ejecutar_evaluacion(**argumentos, analizar_clip=falso_calibrado)
+    assert 'Exactitud en clips calibrados: 1 de 1 (100.0 %).' in informe.read_text(encoding='utf-8')

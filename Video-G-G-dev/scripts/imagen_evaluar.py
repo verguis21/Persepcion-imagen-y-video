@@ -114,7 +114,8 @@ def _resumen_clasificador(real, pred):
 
 
 def resumir_evidencias(etiquetas: list[dict], evidencias: dict[str, dict],
-                       tiempos_clip_ms: dict[str, float]) -> dict:
+                       tiempos_clip_ms: dict[str, float], *,
+                       clips_calibrados: frozenset[str] = frozenset()) -> dict:
     """Calcula métricas únicamente a partir del etiquetado humano y JSON real."""
     grupos_hoja = defaultdict(list)
     for f in etiquetas:
@@ -223,6 +224,9 @@ def resumir_evidencias(etiquetas: list[dict], evidencias: dict[str, dict],
                 if tacto in ('si', 'no'):
                     pasamanos['total'] += 1
                     detectado_tacto = (observado.get('contacto_pasamanos') if observado else 'no_detectada')
+                    if clip_id in clips_calibrados:
+                        pasamanos['total_calibradas'] += 1
+                        pasamanos['aciertos_calibradas'] += tacto == detectado_tacto
                     if detectado_tacto == 'no_evaluable':
                         pasamanos['no_evaluable'] += 1
                     if observado is None:
@@ -245,6 +249,7 @@ def resumir_evidencias(etiquetas: list[dict], evidencias: dict[str, dict],
         'tiempo_clip_ms': tiempos, 'fotogramas_analizados': n_frames,
         'novedades_doble': novedades_doble, 'fotogramas_doble': fps_doble,
         'errores': errores,
+        'clips_con_calibracion': len(clips_calibrados),
     }
 
 
@@ -305,6 +310,8 @@ def crear_informe(metricas: dict, salida: Path, videos_prueba: set[str], *, dobl
               f'Filas con etiqueta de objeto: {t.get("total", 0)}.',
               '', '## 3. Contacto con pasamanos', '',
               f'Exactitud: {_entero_ratio(p.get("aciertos", 0), p.get("total", 0))}.',
+              f'Clips con calibración: {metricas.get("clips_con_calibracion", 0)} de {len(metricas["tiempo_clip_ms"])}.',
+              f'Exactitud en clips calibrados: {_entero_ratio(p.get("aciertos_calibradas", 0), p.get("total_calibradas", 0))}.',
               f'Recall de ausencia de contacto (`no`): {_entero_ratio(p.get("aciertos_no", 0), p.get("reales_no", 0))}.',
               f'Predicciones `no_evaluable`: {p.get("no_evaluable", 0)}.',
               f'Personas de referencia sin detección emparejada: {p.get("no_detectada", 0)}.',
@@ -344,7 +351,8 @@ def crear_informe(metricas: dict, salida: Path, videos_prueba: set[str], *, dobl
 def ejecutar_evaluacion(*, etiquetas: Path, clips: Path, clips_prueba: Path,
                         camara: str | None, modelo: Path, intervalo: float,
                         salida: Path, copiar_informe: bool,
-                        analizar_clip=None) -> Path:
+                        analizar_clip=None, mapa_camaras: Path | None = None,
+                        carpeta_calibraciones: Path = Path('configs/escena')) -> Path:
     if intervalo <= 0:
         raise ValueError('--intervalo debe ser positivo')
     test_file = Path(clips_prueba)
@@ -379,26 +387,43 @@ def ejecutar_evaluacion(*, etiquetas: Path, clips: Path, clips_prueba: Path,
         # No importar en cabecera: al ejecutarse carga YOLO real.
         from app.modulo_imagen.evidencia import evidencia_de_clip
         analizar_clip = evidencia_de_clip
-    calibracion = None
-    if camara:
-        from app.modulo_imagen.escena import cargar_calibracion
-        calibracion = cargar_calibracion(camara)
     clips_ids = sorted({f['clip_id'] for f in filas})
+    asignaciones = dict.fromkeys(clips_ids, camara) if camara else {}
+    if mapa_camaras is not None:
+        if camara:
+            raise ValueError('Indica una cámara común o un mapa por clip')
+        asignaciones = json.loads(mapa_camaras.read_text(encoding='utf-8-sig'))
+        if (not isinstance(asignaciones, dict) or any(
+                not isinstance(nombre, str) or not nombre or nombre in ('.', '..')
+                or Path(nombre).name != nombre for nombre in asignaciones.values())):
+            raise ValueError('El mapa debe ser un objeto JSON de clip_id a camara_id')
+        desconocidos = set(asignaciones) - set(clips_ids)
+        if desconocidos:
+            raise ValueError(f'El mapa contiene clips fuera de la evaluación: {sorted(desconocidos)}')
+    calibraciones = {}
+    if asignaciones:
+        from app.modulo_imagen.escena import cargar_calibracion
+        for nombre in set(asignaciones.values()):
+            calibraciones[nombre] = cargar_calibracion(nombre, carpeta_calibraciones)
+            if calibraciones[nombre] is None and mapa_camaras is not None:
+                raise ValueError(f'Falta calibración para la cámara {nombre!r}')
     evidencia, tiempos, doble = {}, {}, False
     for clip_id in clips_ids:
         candidatos = [ruta for ruta in Path(clips).glob(f'{clip_id}.*')
                       if ruta.suffix.lower() in ('.mp4', '.avi', '.mov', '.mkv', '.webm', '.m4v')]
         if not candidatos:
             raise FileNotFoundError(f'Falta el clip de prueba: {Path(clips) / clip_id}')
+        camara_clip = asignaciones.get(clip_id)
         inicio = time.perf_counter()
-        resultado = analizar_clip(candidatos[0], clip_id=clip_id, camara_id=camara or 'camara_local',
-                                 modelo_postura=modelo_cargado, calibracion=calibracion,
+        resultado = analizar_clip(candidatos[0], clip_id=clip_id, camara_id=camara_clip or 'camara_local',
+                                 modelo_postura=modelo_cargado, calibracion=calibraciones.get(camara_clip),
                                  intervalo_s=intervalo)
         tiempos[clip_id] = (time.perf_counter() - inicio) * 1000
         evidencia[clip_id] = resultado
         doble = doble or any(f.get('deteccion_restaurada') is not None
                              for f in resultado.get('fotogramas', []))
-    metricas = resumir_evidencias(filas, evidencia, tiempos)
+    clips_calibrados = frozenset(c for c in clips_ids if calibraciones.get(asignaciones.get(c)) is not None)
+    metricas = resumir_evidencias(filas, evidencia, tiempos, clips_calibrados=clips_calibrados)
     if sum(map(int, metricas['svm']['matriz'].flat)) != metricas['svm']['n']:
         raise AssertionError('La matriz SVM no coincide con el número de muestras')
     informe = crear_informe(metricas, salida, test_videos, doble=doble)
@@ -419,7 +444,10 @@ def main(argv=None):
     parser.add_argument('--etiquetas', type=Path, default=Path('datos_propios/etiquetas.csv'))
     parser.add_argument('--clips', type=Path, default=Path('datos_propios/clips'))
     parser.add_argument('--clips-prueba', type=Path, default=Path('datos_propios/clips_prueba.txt'))
-    parser.add_argument('--camara', type=str, default=None)
+    camaras = parser.add_mutually_exclusive_group()
+    camaras.add_argument('--camara', type=str, default=None)
+    camaras.add_argument('--mapa-camaras', type=Path, help='JSON de clip_id a camara_id')
+    parser.add_argument('--carpeta-calibraciones', type=Path, default=Path('configs/escena'))
     parser.add_argument('--modelo', type=Path, default=Path('runs/imagen/postura_svm.joblib'))
     parser.add_argument('--intervalo', type=float, default=0.5)
     parser.add_argument('--salida', type=Path, default=Path('runs/imagen/evaluacion'))
@@ -429,7 +457,9 @@ def main(argv=None):
         salida = ejecutar_evaluacion(etiquetas=args.etiquetas, clips=args.clips,
                                     clips_prueba=args.clips_prueba, camara=args.camara,
                                     modelo=args.modelo, intervalo=args.intervalo,
-                                    salida=args.salida, copiar_informe=args.copiar_informe)
+                                    salida=args.salida, copiar_informe=args.copiar_informe,
+                                    mapa_camaras=args.mapa_camaras,
+                                    carpeta_calibraciones=args.carpeta_calibraciones)
     except (FileNotFoundError, ValueError, OSError) as exc:
         parser.exit(2, f'Error: {exc}\n')
     print(f'Informe generado: {salida}')
