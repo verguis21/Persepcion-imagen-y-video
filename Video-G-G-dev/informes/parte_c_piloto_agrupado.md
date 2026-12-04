@@ -189,3 +189,18 @@ Con las mismas cajas anotadas para ambos SVM, el F1 macro en la reserva nueva pa
 Al ejecutar el análisis completo de Imagen sobre los mismos seis clips, el SVM anterior acertó 12 de 47 posturas con F1 macro de 0,148 y el candidato acertó 22 de 47 con F1 macro de 0,349. El evaluador cuenta las cuatro clases en ese F1 y conserva los errores de detección. En ambos recorridos quedaron tres de cinco falsos positivos anotados. En la toma con el cartel cortado por el borde, la referencia ya calibrada se localizó en cero de nueve fotogramas. La prueba con el clip concurrido produjo evidencia válida en 11 fotogramas. Sus cajas se conservan como salida del detector para revisar oclusiones y el conteo real queda pendiente.
 
 Las etiquetas nuevas son una primera pasada visual. `revision_independiente.csv` deja en blanco 57 decisiones de los seis clips de prueba para una segunda revisión a ciegas. Las etiquetas y los videos permanecen locales. El modelo desplegado conserva el peso anterior mientras se corrobora la referencia y se revisan los errores pendientes.
+
+### Evaluación con las etiquetas corregidas
+
+Se recibieron las 57 decisiones revisadas. Coincidieron 35 de 57 con la primera lectura visual. Entre ambas lecturas hay 12 cambios de erguida a inclinada. La evaluación usa la revisión del equipo y conserva la reserva completa fuera del ajuste. De las 57 decisiones, cinco corresponden al cartel y dos quedan fuera del recorte temporal del análisis. Los informes generados incluyen exactitud, precisión, recall y F1 por clase, además de los conteos usados para cada medida.
+
+| SVM | Aciertos | Exactitud | F1 macro |
+|---|---:|---:|---:|
+| Anterior | 12 de 50 | 24,0 % | 0,163 |
+| Candidato | 26 de 50 | 52,0 % | 0,358 |
+
+El candidato acertó 12 de 23 personas agachadas o sentadas, 12 de 21 inclinadas, 2 de 5 erguidas y 0 de 1 horizontal. La precisión para esas tres primeras clases fue 85,7 %, 63,2 % y 11,8 %, respectivamente. El SVM ya estaba entrenado cuando se revisaron estos clips. El candidato permanece como opción de prueba y el panel conserva el modelo anterior.
+
+La reserva nueva carece de anotaciones de celular en mano. En la reserva anterior se reprodujeron ocho falsos negativos y cinco verdaderos negativos de celular en mano en 11 fotogramas, con las 13 personas de referencia emparejadas. El recall fue 0 de 8, el F1 fue 0 y la precisión quedó sin denominador porque el detector no devolvió cajas de celular. Las fotografías adicionales sirvieron como prueba funcional y el detector devolvió cajas de mochila en dos de cinco fotos. La demostración integrada presenta las detecciones por clase y los objetos asociados por proximidad a una muñeca visible. Para medir la precisión de otras clases hacen falta referencias por caja y ejemplos independientes por objeto.
+
+Los informes de ambos modelos están en `runs/imagen/lote_2026-12-04/evaluacion_base_revision_final/` y `runs/imagen/lote_2026-12-04/evaluacion_candidato_revision_final/`. El resultado de los objetos está en `runs/imagen/lote_2026-12-04/verificacion_objetos_revision.json`. En el encuadre nuevo del cartel, el análisis sigue reportando tres de los cinco falsos positivos anotados. Quedan pendientes una validación del cartel con una persona pasando por delante, más ejemplos horizontales confirmados en un descanso plano y grabaciones con celulares visibles y controles negativos.

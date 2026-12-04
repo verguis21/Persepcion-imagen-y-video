@@ -79,6 +79,9 @@ def test_cobertura_distingue_conteo_cero_de_referencia_faltante(tmp_path):
     assert 'según conteos manuales):** no evaluable.' in texto
     assert '| Conteo de personas | 0 de 1 fotogramas |' in texto
     assert '| Conteo de celulares | 1 de 1 fotogramas |' in texto
+    assert '| erguida | 0 de 0 (no evaluable) | 0 de 1 (0.0 %) | 0.000 |' in texto
+    assert '| inclinada | 0 de 1 (0.0 %) | 0 de 0 (no evaluable) | 0.000 |' in texto
+    assert 'Verdaderos positivos: 1. Falsos positivos: 0. Falsos negativos: 0.' in texto
     assert '| Calidad visual | 1 de 1 fotogramas |' in texto
     assert res['nitidez']['nitida'] == []
     assert res['pasamanos']['referencia_no_se_ve'] == 1
