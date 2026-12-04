@@ -11,6 +11,8 @@ def test_cartel_visible_se_distingue_de_una_occlusion():
     escena[143:233, 16:53] = textura
     zona = localizar_cartel(cv2.cvtColor(escena, cv2.COLOR_GRAY2BGR), textura)
     assert caja_de_cartel([0, 148, 58, 231], zona)
+    assert caja_de_cartel([3, 145, 75, 354], zona)
+    assert not caja_de_cartel([3, 226, 74, 368], zona)
     assert not caja_de_cartel([41, 122, 115, 336], zona)
     assert not caja_de_cartel([420, 40, 455, 130], zona)
 
