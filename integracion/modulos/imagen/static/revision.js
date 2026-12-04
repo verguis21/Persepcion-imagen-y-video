@@ -1,6 +1,8 @@
 (() => {
   const ui = id => document.getElementById('rev-' + id);
   const label = {adaptativo:'Adaptativo', gamma:'Gamma', clahe:'CLAHE'};
+  const objetos = {'cell phone':'Celular', backpack:'Mochila', handbag:'Bolso',
+    suitcase:'Maleta', bottle:'Botella', cup:'Taza', chair:'Silla'};
   const numero = new Intl.NumberFormat('es-PE', {maximumFractionDigits:2});
   let shown, chosen = 0, recent, busy = false, recorder, timer, lastFid = '', high = false;
   let retry, epoch = 0, urls = [], triggerPreview, sampleRequest = 0;
@@ -47,6 +49,11 @@
       ['Cajas de persona · YOLO global',count(a,'person'),count(b,'person')],
       ['Cajas de celular · YOLO global',count(a,'cell phone'),count(b,'cell phone')]
     ];
+    for (const [clase, nombre] of Object.entries(objetos)) {
+      if (clase === 'cell phone') continue;
+      const antes = count(a, clase), despues = count(b, clase);
+      if (antes || despues) metrics.push([nombre + ' · YOLO global', antes, despues]);
+    }
     const table = document.createElement('table');
     const head = table.createTHead().insertRow();
     for (const title of ['Medida','Original',label[mode],'Cambio']) {
@@ -63,7 +70,8 @@
     ui('personas').replaceChildren();
     for (const [i,p] of f.personas.entries()) {
       const el = document.createElement('p');
-      el.textContent = 'Persona ' + (i+1) + ' · Regla: ' + p.postura_reglas_pose + ' · SVM: ' + p.postura_clasificador + ' · Pasamanos: ' + p.contacto_pasamanos;
+      const enMano = (p.objetos_en_mano || []).map(o => objetos[o.clase] || o.clase).join(', ');
+      el.textContent = 'Persona ' + (i+1) + ' · Regla: ' + p.postura_reglas_pose + ' · SVM: ' + p.postura_clasificador + ' · Pasamanos: ' + p.contacto_pasamanos + (enMano ? ' · Cerca de la mano: ' + enMano : '');
       ui('personas').append(el);
     }
     if (!f.personas.length) ui('personas').textContent = 'Sin personas detectadas en este instante.';
