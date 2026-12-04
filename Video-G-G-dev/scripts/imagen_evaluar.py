@@ -146,7 +146,8 @@ def resumir_evidencias(etiquetas: list[dict], evidencias: dict[str, dict],
                              if f['tipo_fila'] == 'persona']
             gt_personas = [f for f in filas_persona
                            if '[FALSO_POSITIVO]' not in (f.get('notas') or '')]
-            conteo['falsos_positivos_hoja'] += len(filas_persona) - len(gt_personas)
+            carteles = [f for f in filas_persona if '[FALSO_POSITIVO]' in (f.get('notas') or '')]
+            conteo['falsos_positivos_hoja'] += len(carteles)
             # También contamos calidad cuando no hay una predicción alineada.
             clases_calidad = ('nitida', 'borrosa', 'oscura')
             etiqueta_calidad = (fila_foto.get('calidad_visual') or '').strip()
@@ -175,6 +176,10 @@ def resumir_evidencias(etiquetas: list[dict], evidencias: dict[str, dict],
                     nitidez[etiqueta_calidad].append(float(n))
             pred_personas = (pred_foto.get('personas') or []) if pred_foto else []
             pares = _alinear(gt_personas, pred_personas)
+            if carteles:
+                usadas = {id(persona) for persona in pares.values()}
+                libres = [p for p in pred_personas if id(p) not in usadas]
+                conteo['falsos_positivos_detectados'] += len(_alinear(carteles, libres))
             conteo['personas_reales_filas'] += len(gt_personas)
             conteo['personas_sin_emparejar'] += len(gt_personas) - len(pares)
             if fila_foto.get('personas_reales') is not None:
@@ -293,6 +298,8 @@ def crear_informe(metricas: dict, salida: Path, videos_prueba: set[str], *, dobl
               'Las columnas `no_detectada`, `no_evaluable` y `no_disponible` conservan errores en lugar de ocultarlos.',
               f'**Etiquetas no_se_ve excluidas:** {c.get("no_se_ve_excluida", 0)}.',
               f'**Falsos positivos (afiches/fotos) excluidos:** {c.get("falsos_positivos_hoja", 0)}.',
+              f'**Falsos positivos anotados que el sistema aún reportó como persona:** '
+              f'{_entero_ratio(c.get("falsos_positivos_detectados", 0), c.get("falsos_positivos_hoja", 0))}.',
               f'**Filas de persona sin correspondencia IoU ≥ 0,5:** {c.get("personas_sin_emparejar", 0)}.',
               f'**Personas sin fila de detector (según conteos manuales):** {faltantes}.',
               '', '### Cobertura de las etiquetas de referencia', '',
@@ -401,11 +408,16 @@ def ejecutar_evaluacion(*, etiquetas: Path, clips: Path, clips_prueba: Path,
         if desconocidos:
             raise ValueError(f'El mapa contiene clips fuera de la evaluación: {sorted(desconocidos)}')
     calibraciones = {}
+    referencias_carteles = {}
     if asignaciones:
+        from app.modulo_imagen.carteles import cargar_referencia_cartel
         from app.modulo_imagen.escena import cargar_calibracion
         for nombre in set(asignaciones.values()):
             calibraciones[nombre] = cargar_calibracion(nombre, carpeta_calibraciones)
-            if calibraciones[nombre] is None and mapa_camaras is not None:
+            referencia = cargar_referencia_cartel(nombre, carpeta_calibraciones)
+            if referencia is not None:
+                referencias_carteles[nombre] = referencia
+            if calibraciones[nombre] is None and referencia is None and mapa_camaras is not None:
                 raise ValueError(f'Falta calibración para la cámara {nombre!r}')
     evidencia, tiempos, doble = {}, {}, False
     for clip_id in clips_ids:
@@ -414,10 +426,12 @@ def ejecutar_evaluacion(*, etiquetas: Path, clips: Path, clips_prueba: Path,
         if not candidatos:
             raise FileNotFoundError(f'Falta el clip de prueba: {Path(clips) / clip_id}')
         camara_clip = asignaciones.get(clip_id)
+        filtro = ({'referencia_cartel': referencias_carteles[camara_clip]}
+                  if camara_clip in referencias_carteles else {})
         inicio = time.perf_counter()
         resultado = analizar_clip(candidatos[0], clip_id=clip_id, camara_id=camara_clip or 'camara_local',
                                  modelo_postura=modelo_cargado, calibracion=calibraciones.get(camara_clip),
-                                 intervalo_s=intervalo)
+                                 intervalo_s=intervalo, **filtro)
         tiempos[clip_id] = (time.perf_counter() - inicio) * 1000
         evidencia[clip_id] = resultado
         doble = doble or any(f.get('deteccion_restaurada') is not None
