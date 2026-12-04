@@ -1,11 +1,12 @@
 <section class="rev" id="revision-clip" aria-labelledby="rev-title">
-  <header><p class="rev-kicker">Percepción computacional / Imagen</p>
-    <h2 id="rev-title">Comparación de técnicas de Imagen</h2>
-    <p>Elige un segundo del clip para comparar el original, el tratamiento y las cajas que devuelve el detector.</p></header>
-  <details id="rev-live"><summary>Recibir otro clip desde Video o desde un archivo</summary><div class="rev-controls">
+  <header>
+    <h2 id="rev-title">Revisión de clips</h2>
+    <p>Elige un fotograma para comparar el original con la mejora y revisar las detecciones.</p></header>
+  <details id="rev-live"><summary>Cargar un clip o capturar desde Video</summary><div class="rev-controls">
     <label><input type="checkbox" id="rev-auto" checked> Capturar 4 s cuando Video pase a riesgo alto</label>
     <button type="button" id="rev-mark" disabled>Marcar 4 s desde ahora</button>
     <label class="rev-upload">Abrir clip local<input id="rev-file" type="file" accept="video/mp4,video/webm,video/quicktime,.mov"></label>
+    <label for="rev-interval">Intervalo <select id="rev-interval"><option value="1">1 s · rápido</option><option value="0.2">0,2 s · detallado</option></select></label>
     <span>Hasta 10,5 s · 18 MB</span>
   </div></details>
   <div class="rev-controls"><button type="button" id="rev-example">Ver caso de muestra</button>
@@ -15,14 +16,17 @@
     <p id="rev-origin"></p>
     <video id="rev-recording" controls playsinline hidden></video>
     <div class="rev-timeline" id="rev-times" aria-label="Instantes del clip"></div>
+    <p id="rev-cue" class="rev-cue" hidden>Indicio de postura para revisión</p>
     <label class="rev-mode">Tratamiento <select id="rev-mode"><option value="adaptativo">Adaptativo</option><option value="gamma">Corrección gamma</option><option value="clahe">CLAHE</option></select></label>
     <div class="rev-pair">
       <figure><img id="rev-original" alt="Fotograma original seleccionado"><figcaption>Original</figcaption></figure>
       <figure><img id="rev-marked" alt="Mismo instante tras el tratamiento"><figcaption id="rev-caption"></figcaption></figure>
     </div>
-    <div id="rev-metrics"></div>
     <p id="rev-discards" hidden></p>
-    <p id="rev-ops"></p><small>La variación en el número de cajas mide la respuesta del detector. Para medir aciertos se necesitan etiquetas de referencia.</small>
+    <details><summary>Mediciones y detecciones por objeto</summary>
+      <div id="rev-metrics"></div>
+      <p id="rev-ops"></p><small>Los aciertos se miden al comparar las cajas con etiquetas de referencia.</small>
+    </details>
     <details id="rev-quality" hidden>
       <summary>Mejora adaptativa y mapa de contornos</summary>
       <p id="rev-quality-ops"></p>
@@ -35,7 +39,7 @@
     <div id="rev-personas"></div>
     </details>
     <details><summary>Calidad, escena, objetos y limitaciones</summary><p id="rev-limits"></p><pre id="rev-detail"></pre></details>
-    <details id="rev-trigger" hidden><summary>Comparar con el fotograma de referencia de Video</summary><canvas id="rev-canvas"></canvas><p id="rev-trigger-text"></p></details>
+    <details id="rev-trigger" hidden><summary id="rev-trigger-caption">Fotograma de referencia de Video</summary><canvas id="rev-canvas"></canvas><p id="rev-trigger-text"></p></details>
     <div class="rev-controls"><a id="rev-json" download="evidencia-imagen.json">Descargar evidencia JSON</a>
       <a id="rev-link" download="enlace-video.json">Descargar comparación y vínculo con Video</a></div>
   </div>

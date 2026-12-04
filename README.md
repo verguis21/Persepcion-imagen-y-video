@@ -7,7 +7,7 @@ Para la sustentación, descarga [Comparacion_tecnica_Imagen.html](Comparacion_te
 1. Descarga o clona esta rama. Con Git y Python 3 disponibles, ejecuta `python preparar_panel.py` desde la raíz.
 2. En Windows, ejecuta `.demo_local\Video-G-G-modelo-v5\instalar.bat`. En Linux o macOS, usa `./instalar.sh` dentro de la misma carpeta.
 3. En Windows, abre [Iniciar_demo_local.cmd](Iniciar_demo_local.cmd). En Linux o macOS, desde el directorio del panel, ejecuta `.venv/bin/python -m backend --host 127.0.0.1 --port 5087 --device cpu --no-audio --no-sr`.
-4. Visita [el panel local](http://127.0.0.1:5087/). En **Recibir otro clip** puedes abrir un archivo o marcar cuatro segundos desde la cámara del navegador.
+4. Visita [el panel local](http://127.0.0.1:5087/). **Exposición** abre la comparación de clips. Puedes cargar un archivo y elegir un intervalo de 1 s o 0,2 s. **Video en vivo** reúne la cámara, la zona y las alertas. Para capturar una muestra, conecta allí la cámara y vuelve a **Exposición**.
 
 El [preparador](preparar_panel.py) obtiene la [revisión de Video usada en la demostración](https://github.com/AndyHHR1/Video-G-G/tree/cc7cffaabd4995a09e7fd3ea2109375eca9e366d) y aplica los archivos de [integración](integracion/). El clasificador SVM admite el modelo del equipo mediante la variable `IMAGEN_MODELO_POSTURA`.
 
