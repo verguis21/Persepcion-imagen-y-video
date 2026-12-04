@@ -46,5 +46,12 @@ def caja_de_cartel(caja, zona):
     area = (x2 - x1) * (y2 - y1)
     if x2 <= x1 or y2 <= y1:
         return False
-    comun = max(0, min(x2, zona[2]) - max(x1, zona[0])) * max(0, min(y2, zona[3]) - max(y1, zona[1]))
-    return comun / area >= .70
+    ancho_comun = max(0, min(x2, zona[2]) - max(x1, zona[0]))
+    alto_comun = max(0, min(y2, zona[3]) - max(y1, zona[1]))
+    if ancho_comun * alto_comun / area >= .70:
+        return True
+    # Algunas cajas cubren también la parte inferior impresa del cartel.
+    alto_zona = zona[3] - zona[1]
+    return (ancho_comun / (x2 - x1) >= .85
+            and zona[1] <= y1 <= zona[1] + .5 * alto_zona
+            and zona[3] < y2 <= zona[3] + alto_zona)
