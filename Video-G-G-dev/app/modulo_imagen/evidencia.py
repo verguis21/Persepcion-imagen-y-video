@@ -19,7 +19,7 @@ CLAVES_PROHIBIDAS = ('riesgo', 'probabilidad', 'alerta', 'accidente')
 
 # Valores cerrados de la sección 4 del plan. Todos admiten además `None`.
 VALORES_PERMITIDOS = {
-    'postura_clasificador': ('erguida', 'inclinada', 'agachada_o_sentada', 'horizontal',
+    'postura_clasificador': ('erguida', 'inclinada', 'de_pie', 'agachada_o_sentada', 'horizontal',
                              'no_evaluable', 'no_disponible'),
     'contacto_pasamanos': ('si', 'no', 'no_evaluable'),
     'origen_zona': ('calibracion_manual', 'no_disponible'),

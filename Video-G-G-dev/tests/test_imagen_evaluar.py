@@ -56,6 +56,23 @@ def test_no_detectada_se_considera_error():
     assert int(res['svm']['matriz'].sum()) == 1
 
 
+def test_posturas_agrupadas_separan_horizontal_y_conservan_objetos():
+    foto, de_pie = _filas()
+    de_pie['postura'] = 'inclinada'
+    horizontal = dict(de_pie, postura='horizontal', bbox=[40, 30, 95, 60])
+    evidencia = _evidencia()
+    personas = evidencia['fotogramas'][0]['personas']
+    personas[0]['postura_clasificador'] = 'de_pie'
+    personas.append({'bbox': horizontal['bbox'], 'postura_clasificador': 'agachada_o_sentada',
+                     'postura_reglas_pose': 'postura_horizontal_posible'})
+    res = resumir_evidencias([foto, de_pie, horizontal], {'g1_prueba': evidencia},
+                              {'g1_prueba': 100.0}, esquema_postura='agrupadas')
+    assert res['svm']['aciertos'] == res['svm']['n'] == 1
+    assert res['svm']['matriz'].shape == (2, 5)
+    assert res['conteo']['horizontales_revision'] == res['conteo']['horizontales_marcadas'] == 1
+    assert res['telefono']['total'] == 2
+
+
 def test_aparicion_de_cartel_se_mide_aparte_de_persona_real():
     foto, persona = _filas()
     cartel = dict(persona, bbox=[70, 5, 110, 55], notas='[FALSO_POSITIVO]', postura='')

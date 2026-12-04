@@ -204,3 +204,18 @@ El candidato acertó 12 de 23 personas agachadas o sentadas, 12 de 21 inclinadas
 La reserva nueva carece de anotaciones de celular en mano. En la reserva anterior se reprodujeron ocho falsos negativos y cinco verdaderos negativos de celular en mano en 11 fotogramas, con las 13 personas de referencia emparejadas. El recall fue 0 de 8, el F1 fue 0 y la precisión quedó sin denominador porque el detector no devolvió cajas de celular. Las fotografías adicionales sirvieron como prueba funcional y el detector devolvió cajas de mochila en dos de cinco fotos. La demostración integrada presenta las detecciones por clase y los objetos asociados por proximidad a una muñeca visible. Para medir la precisión de otras clases hacen falta referencias por caja y ejemplos independientes por objeto.
 
 Los informes de ambos modelos están en `runs/imagen/lote_2026-12-04/evaluacion_base_revision_final/` y `runs/imagen/lote_2026-12-04/evaluacion_candidato_revision_final/`. El resultado de los objetos está en `runs/imagen/lote_2026-12-04/verificacion_objetos_revision.json`. En el encuadre nuevo del cartel, el análisis sigue reportando tres de los cinco falsos positivos anotados. Quedan pendientes una validación del cartel con una persona pasando por delante, más ejemplos horizontales confirmados en un descanso plano y grabaciones con celulares visibles y controles negativos.
+
+### Comparación con dos posturas visibles en el panel
+
+Se agruparon erguida e inclinada bajo «De pie» y se conservó «Sentada o agachada». Horizontal queda para revisión mediante la regla de pose. Se mantuvo la reserva por video y por hash, incluidos los siete originales del lote nuevo. El SVM de dos clases se ajustó con 545 recortes originales de 56 grabaciones agrupadas y obtuvo F1 macro de validación cruzada de 0,626. Las posturas originales siguen disponibles en las hojas de etiquetas.
+
+| Estrategia evaluada en los mismos seis clips | Aciertos | Exactitud | F1 macro |
+|---|---:|---:|---:|
+| Agrupar las salidas del SVM detallado | 37 de 49 | 75,5 % | 0,737 |
+| Reentrenar el SVM con dos clases | 35 de 49 | 71,4 % | 0,693 |
+
+Se eligió para la demostración el SVM detallado con presentación agrupada. Su precisión y recall fueron 69,4 % y 96,2 % para «De pie», y 92,3 % y 52,2 % para «Sentada o agachada». El SVM binario sigue disponible como prueba. La referencia horizontal se midió por separado y la regla omitió ese único caso. Los informes están en `runs/imagen/lote_2026-12-04/evaluacion_compartido_dos_posturas/` y `runs/imagen/lote_2026-12-04/evaluacion_agrupado_dos_posturas/`.
+
+La prueba de carga del panel con el SVM de dos clases devolvió evidencia válida para tres clips. En el encuadre calibrado se descartaron cinco cajas del cartel y se conservaron siete cajas de persona. En el encuadre nuevo, la referencia del cartel no coincidió y se aplicó CLAHE. El clip concurrido mostró seis cajas de mochila en diez fotogramas y aplicó CLAHE y enfoque. Se revisaron el original, gamma, la calidad adaptada, los contornos y las detecciones. En el fotograma comparado del clip concurrido, gamma aumentó la luminosidad media 17,79 puntos. Las cajas de objetos son resultados del detector y requieren anotaciones de referencia para estimar su precisión.
+
+También se subió desde el formulario del navegador el clip calibrado al panel con el SVM detallado y la presentación agrupada. La carga devolvió cinco muestras y cinco descartes. Se verificaron la etiqueta «De pie» y las imágenes de original, mejora adaptativa, contornos y detecciones.
