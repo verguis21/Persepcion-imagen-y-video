@@ -6,7 +6,7 @@ import csv
 import json
 from pathlib import Path
 
-from scripts.imagen_etiquetar_rapido import es_falso_positivo
+from scripts.imagen_etiquetar_rapido import cambiar_marca, es_falso_positivo
 from scripts.imagen_etiquetar_web import POSTURAS, aplicar_etiquetas, leer_csv_crudo
 from scripts.imagen_preparar_etiquetado import COLUMNAS
 
@@ -69,22 +69,47 @@ def acuerdo_postura(base, revision):
             'acuerdo': acuerdo, 'cumple_plan': total >= 40 and comparables == total and acuerdo >= .8}
 
 
+def resolver_posturas(base, revision, videos_reservados):
+    """Aplica decisiones completas de consenso a filas de entrenamiento."""
+    if not revision:
+        raise ValueError('La hoja de consenso está vacía')
+    resultado = [dict(fila) for fila in base]
+    for original, respuesta in _emparejar(resultado, revision):
+        if original['tipo_fila'] != 'persona' or original['video_origen'] in videos_reservados:
+            raise ValueError('El consenso solo puede cambiar filas de persona del entrenamiento')
+        postura = 'falso_positivo' if es_falso_positivo(respuesta) else respuesta['postura'].strip()
+        if postura not in (*POSTURAS, 'falso_positivo'):
+            raise ValueError('Cada fila de consenso debe tener una decisión válida')
+        original.update(cambiar_marca(original, postura))
+    return resultado
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='accion', required=True)
     fusion = sub.add_parser('fusionar', help='Genera un CSV nuevo con las anotaciones revisadas')
     auditoria = sub.add_parser('auditar', help='Compara las respuestas de la segunda persona')
-    for comando in (fusion, auditoria):
+    consenso = sub.add_parser('resolver', help='Aplica el consenso de postura a un CSV nuevo')
+    for comando in (fusion, auditoria, consenso):
         comando.add_argument('--base', type=Path, required=True)
         comando.add_argument('--revision', type=Path, required=True)
     fusion.add_argument('--salida', type=Path, required=True)
+    consenso.add_argument('--salida', type=Path, required=True)
+    consenso.add_argument('--clips-prueba', type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         base, revision = map(leer_csv_crudo, (args.base, args.revision))
         if args.accion == 'auditar':
             print(json.dumps(acuerdo_postura(base, revision), ensure_ascii=False, indent=2))
         else:
-            resultado = consolidar(base, revision)
+            if args.accion == 'resolver':
+                reservados = {s.strip() for s in args.clips_prueba.read_text(encoding='utf-8-sig').splitlines()
+                              if s.strip() and not s.lstrip().startswith('#')}
+                if not reservados:
+                    raise ValueError('La lista de prueba está vacía')
+                resultado = resolver_posturas(base, revision, reservados)
+            else:
+                resultado = consolidar(base, revision)
             with args.salida.open('x', encoding='utf-8', newline='') as archivo:
                 escritor = csv.DictWriter(archivo, fieldnames=COLUMNAS)
                 escritor.writeheader()

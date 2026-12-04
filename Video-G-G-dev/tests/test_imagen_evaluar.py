@@ -56,6 +56,17 @@ def test_no_detectada_se_considera_error():
     assert int(res['svm']['matriz'].sum()) == 1
 
 
+def test_aparicion_de_cartel_se_mide_aparte_de_persona_real():
+    foto, persona = _filas()
+    cartel = dict(persona, bbox=[70, 5, 110, 55], notas='[FALSO_POSITIVO]', postura='')
+    evidencia = _evidencia()
+    evidencia['fotogramas'][0]['personas'].append({'bbox': cartel['bbox']})
+    res = resumir_evidencias([foto, persona, cartel], {'g1_prueba': evidencia}, {'g1_prueba': 100.0})
+    assert res['conteo']['falsos_positivos_hoja'] == 1
+    assert res['conteo']['falsos_positivos_detectados'] == 1
+    assert res['svm']['n'] == 1
+
+
 def test_cobertura_distingue_conteo_cero_de_referencia_faltante(tmp_path):
     foto, persona = _filas()
     foto.update(personas_reales=None, celulares_reales=0, calidad_visual='oscura')
