@@ -23,6 +23,22 @@
     ui('original').src = a.imagen; ui('marked').src = b.imagen; ui('pose').src = views.anotado;
     ui('caption').textContent = label[mode];
     ui('ops').textContent = 'Operaciones aplicadas: ' + (b.operaciones.join(', ') || 'ninguna; se conservaron los píxeles originales') + '.';
+    const descartes = views.falsos_positivos?.length || 0;
+    const aviso = ui('discards');
+    if (aviso) {
+      aviso.hidden = descartes === 0;
+      aviso.textContent = descartes ? `Cartel reconocido: ${descartes} falsas detecciones descartadas.` : '';
+    }
+    const adaptada = views.calidad_adaptada;
+    const panelCalidad = ui('quality');
+    if (panelCalidad) {
+      panelCalidad.hidden = !adaptada;
+      if (adaptada) {
+        ui('quality-image').src = adaptada.imagen;
+        ui('quality-contours').src = adaptada.contornos;
+        ui('quality-ops').textContent = 'Operaciones: ' + (adaptada.operaciones.join(', ') || 'ninguna') + '.';
+      }
+    }
     const count = (v, name) => v.detecciones.filter(obj => obj.clase === name).length;
     const metrics = [
       ['Luminosidad media',a.medidas.luminosidad,b.medidas.luminosidad],

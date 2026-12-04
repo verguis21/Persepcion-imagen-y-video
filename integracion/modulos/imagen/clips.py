@@ -63,8 +63,14 @@ def preparar_video(origen, destino, formato):
 
 def analizar_muestra(archivo, camara, zona=None):
     from .modulo_imagen.analizador_clip import analizar_clip
+    from .modulo_imagen.carteles import caja_de_cartel, cargar_referencia_cartel, localizar_cartel
     from .modulo_imagen.detector import detectar_imagen
-    from .modulo_imagen.preprocesamiento import mejorar_imagen
+    from .modulo_imagen.preprocesamiento import mejorar_imagen, vistas_calidad
+    carpeta_referencias = os.environ.get("IMAGEN_CARPETA_CALIBRACIONES")
+    referencia = (cargar_referencia_cartel(camara, carpeta_referencias)
+                  if carpeta_referencias else None)
+    if referencia is None and carpeta_referencias and camara == "archivo_local":
+        referencia = cargar_referencia_cartel("laboratorio", carpeta_referencias)
     ruta_modelo = os.environ.get("IMAGEN_MODELO_POSTURA")
     modelo = None
     if ruta_modelo:
@@ -85,7 +91,8 @@ def analizar_muestra(archivo, camara, zona=None):
             raise ValueError("Selecciona un archivo MP4, MOV o WebM")
         ruta = carpeta / "analisis.avi"
         preparar_video(origen, ruta, formato)
-        enriquecer = crear_enriquecedor(modelo_postura=modelo, calibracion=cal)
+        enriquecer = crear_enriquecedor(modelo_postura=modelo, calibracion=cal,
+                                       referencia_cartel=referencia)
         muestras = []
 
         def vista(frame):
@@ -99,7 +106,8 @@ def analizar_muestra(archivo, camara, zona=None):
 
         def comparar(original, dato):
             enriquecer(original, dato)
-            vistas = {"variantes": {}}
+            zona_cartel = localizar_cartel(original, referencia)
+            vistas = {"variantes": {}, "falsos_positivos": dato.get("falsos_positivos", [])}
             detecciones_originales = []
             for modo in ("original", "adaptativo", "gamma", "clahe"):
                 imagen, meta = mejorar_imagen(original, modo=modo)
@@ -107,13 +115,19 @@ def analizar_muestra(archivo, camara, zona=None):
                     _, detecciones = detectar_imagen(imagen)
                 else:
                     detecciones = detecciones_originales
+                detecciones = [d for d in detecciones
+                               if d["clase"] != "person" or not caja_de_cartel(d["bbox"], zona_cartel)]
                 if modo == "original":
                     detecciones_originales = detecciones
                 vistas["variantes"][modo] = {"imagen": vista(imagen), "medidas": meta["despues"],
                                              "operaciones": meta["operaciones"], "detecciones": detecciones}
+            mejora, contornos, calidad = vistas_calidad(original)
+            vistas["calidad_adaptada"] = {"imagen": vista(mejora), "contornos": vista(contornos),
+                                         "operaciones": calidad["operaciones"], "medidas": calidad["despues"]}
             muestras.append(vistas)
 
-        resultado, anotadas = analizar_clip(ruta, intervalo_s=1, enriquecer=comparar)
+        resultado, anotadas = analizar_clip(ruta, intervalo_s=1, enriquecer=comparar,
+                                           referencia_cartel=referencia)
         evidencia = construir_evidencia(resultado, clip_id=clip_id, camara_id=camara)
         if not evidencia["fotogramas"]:
             raise ValueError("No se pudo extraer ningún fotograma")
