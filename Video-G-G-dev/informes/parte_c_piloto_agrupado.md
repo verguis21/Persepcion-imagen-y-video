@@ -162,6 +162,12 @@ La primera entrega web puede ser un piloto privado. La capacidad de inferencia e
 
 Hubo 14 desacuerdos, 10 entre erguida e inclinada, dos entre inclinada y agachada o sentada, uno entre horizontal y agachada o sentada y una posible detección falsa. Los dos CSV originales se conservan. Los casos y sus recortes se guardaron localmente en `datos_nuevos_c/revision_pendiente/discrepancias_auditoria.csv` y `discrepancias_auditoria.jpg`. Para acordar las clases conviene mirar la inclinación del tronco entre hombros y cadera. Bajar la cabeza o flexionar una rodilla al subir un escalón puede seguir siendo una postura erguida. Si el tronco queda oculto, usar «no se ve». Acordar los casos dudosos antes de incorporarlos al entrenamiento y medir el acuerdo sobre una nueva muestra.
 
+La revisión conjunta usa la copia local `consenso_postura_14.csv` en el etiquetador del puerto 8767. Al tener las 14 decisiones, se pueden aplicar al CSV consolidado con el siguiente comando. Conserva los conteos y las demás etiquetas, excluye los videos reservados y exige un destino nuevo.
+
+```powershell
+.\.venv_imagen\Scripts\python.exe -m scripts.imagen_consolidar_revision resolver --base datos_nuevos_c/etiquetas_piloto_integral.csv --revision datos_nuevos_c/revision_pendiente/consenso_postura_14.csv --clips-prueba runs/imagen/piloto_agrupado/clips_prueba.txt --salida datos_nuevos_c/etiquetas_piloto_consenso.csv
+```
+
 El laboratorio presenta los instantes analizados como un carrusel con filtros y selección por teclado. Se puede comparar el original con la salida anotada, la corrección de calidad aplicada y un mapa de contornos calculado en grises. En modo adaptativo se prueban iluminación, contraste y restauración según el fotograma. Los indicios se resaltan en amarillo con su detalle. El rojo se reserva para las alertas temporales del módulo Video cuando ese resultado se incorpore al laboratorio.
 
 ### Cartel fijo y precisión del conteo
