@@ -106,9 +106,11 @@ def _resumen_clasificador(real, pred):
     m = _matriz(real, pred)
     recall = {c: {'correctos': int(m[i, i]), 'total': int(m[i].sum())}
               for i, c in enumerate(CLASES)}
+    precision = {c: {'correctos': int(m[i, i]), 'total': int(m[:, i].sum())}
+                 for i, c in enumerate(CLASES)}
     f1 = float(f1_score(real, pred, labels=list(CLASES), average='macro',
                         zero_division=0)) if real else None
-    return {'matriz': m, 'recall': recall, 'f1_macro': f1,
+    return {'matriz': m, 'precision': precision, 'recall': recall, 'f1_macro': f1,
             'aciertos': sum(1 for a, b in zip(real, pred) if a == b),
             'n': len(real)}
 
@@ -283,12 +285,18 @@ def crear_informe(metricas: dict, salida: Path, videos_prueba: set[str], *, dobl
         texto += [f'### {nombre}', f'Aciertos: {_entero_ratio(m["aciertos"], m["n"])}.',
                   f'F1 macro: {m["f1_macro"]:.3f}.' if m['f1_macro'] is not None else 'F1 macro: no evaluable.',
                   '', _tabla_matriz(m['matriz']), '',
-                  '| Clase | Recall |', '|---|---|']
-        texto += [f'| {c} | {_entero_ratio(r["correctos"], r["total"])} |'
-                  for c, r in m['recall'].items()]
+                  '| Clase | Precisión | Recall | F1 |', '|---|---|---|---|']
+        for clase, recall in m['recall'].items():
+            aciertos, reales = recall['correctos'], recall['total']
+            predichos = m['precision'][clase]['total']
+            f1_clase = f'{2 * aciertos / (reales + predichos):.3f}' if reales + predichos else 'no evaluable'
+            texto.append(f'| {clase} | {_entero_ratio(aciertos, predichos)} | '
+                         f'{_entero_ratio(aciertos, reales)} | {f1_clase} |')
         texto += ['', f'![Matriz de confusión]({figura})', '']
     bas = metricas['baseline_erguida']
     t = metricas['telefono']; p = metricas['pasamanos']; c = metricas['conteo']
+    vp, predichos, positivos = (t.get(clave, 0) for clave in ('vp', 'predichos', 'positivos'))
+    f1_celular = f'{2 * vp / (predichos + positivos):.3f}' if predichos + positivos else 'no evaluable'
     filas_foto = c.get('fotogramas_csv', 0)
     filas_persona = c.get('personas_reales_filas', 0)
     fotos_con_conteo = c.get('fotogramas_con_conteo_personas', 0)
@@ -312,8 +320,10 @@ def crear_informe(metricas: dict, salida: Path, videos_prueba: set[str], *, dobl
               f'| Conteo de celulares | {c.get("fotogramas_con_conteo_celulares", 0)} de {filas_foto} fotogramas |',
               '', f'Fotogramas del CSV sin correspondencia temporal: {c.get("fotogramas_sin_coincidencia_tiempo", 0)}.',
               '', '## 2. Celular en mano', '',
-              f'Precisión: {_entero_ratio(t.get("vp", 0), t.get("predichos", 0))}.',
-              f'Recall: {_entero_ratio(t.get("vp", 0), t.get("positivos", 0))}.',
+              f'Precisión: {_entero_ratio(vp, predichos)}.',
+              f'Recall: {_entero_ratio(vp, positivos)}.',
+              f'F1: {f1_celular}.',
+              f'Verdaderos positivos: {vp}. Falsos positivos: {predichos - vp}. Falsos negativos: {positivos - vp}.',
               f'Filas con etiqueta de objeto: {t.get("total", 0)}.',
               '', '## 3. Contacto con pasamanos', '',
               f'Exactitud: {_entero_ratio(p.get("aciertos", 0), p.get("total", 0))}.',
