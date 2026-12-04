@@ -11,6 +11,8 @@ Para la sustentación, descarga [Comparacion_tecnica_Imagen.html](Comparacion_te
 
 El [preparador](preparar_panel.py) obtiene la [revisión de Video usada en la demostración](https://github.com/AndyHHR1/Video-G-G/tree/cc7cffaabd4995a09e7fd3ea2109375eca9e366d) y aplica los archivos de [integración](integracion/). El clasificador SVM admite el modelo del equipo mediante la variable `IMAGEN_MODELO_POSTURA`.
 
+El panel agrupa las salidas erguida e inclinada bajo «De pie» y presenta «Sentada o agachada» como segunda postura. La señal horizontal aparece como «Horizontal para revisión». El JSON conserva la salida y la regla de pose por separado. En la demostración se usa el SVM detallado con presentación agrupada porque obtuvo más aciertos que el SVM de dos clases en la misma reserva.
+
 Para probar la exclusión del cartel conocido, define `IMAGEN_CARPETA_CALIBRACIONES` apuntando a la carpeta local de referencias. La carga de archivos admite `cartel_archivo_local.png` o la referencia del laboratorio `cartel_laboratorio.png`. La cámara del panel usa su propia referencia `cartel_camara_panel.png`. El filtro se aplica solo al reconocer el cartel en el fotograma. La revisión del clip indica los descartes e incluye la mejora de calidad y sus contornos.
 
 La prueba local de `POST /api/imagen/v1/revision` decodificó cinco fotogramas del clip del cartel con la revisión de Video fijada por el preparador. Las cinco cajas del cartel quedaron fuera de la evidencia y se conservaron las siete cajas de persona fuera de esa zona. La respuesta conservó `imagen-evidencia-1.0`. Esta prueba comprobó la carga de un archivo local.
