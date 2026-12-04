@@ -3,6 +3,8 @@
   const label = {adaptativo:'Adaptativo', gamma:'Gamma', clahe:'CLAHE'};
   const objetos = {'cell phone':'Celular', backpack:'Mochila', handbag:'Bolso',
     suitcase:'Maleta', bottle:'Botella', cup:'Taza', chair:'Silla'};
+  const posturas = {de_pie:'De pie', erguida:'De pie', inclinada:'De pie',
+    agachada_o_sentada:'Sentada o agachada', horizontal:'Horizontal para revisión'};
   const numero = new Intl.NumberFormat('es-PE', {maximumFractionDigits:2});
   let shown, chosen = 0, recent, busy = false, recorder, timer, lastFid = '', high = false;
   let retry, epoch = 0, urls = [], triggerPreview, sampleRequest = 0;
@@ -71,7 +73,10 @@
     for (const [i,p] of f.personas.entries()) {
       const el = document.createElement('p');
       const enMano = (p.objetos_en_mano || []).map(o => objetos[o.clase] || o.clase).join(', ');
-      el.textContent = 'Persona ' + (i+1) + ' · Regla: ' + p.postura_reglas_pose + ' · SVM: ' + p.postura_clasificador + ' · Pasamanos: ' + p.contacto_pasamanos + (enMano ? ' · Cerca de la mano: ' + enMano : '');
+      const regla = p.postura_reglas_pose === 'postura_horizontal_posible'
+        ? 'Horizontal para revisión' : p.postura_reglas_pose;
+      const postura = posturas[p.postura_clasificador] || p.postura_clasificador;
+      el.textContent = 'Persona ' + (i+1) + ' · Regla: ' + regla + ' · SVM: ' + postura + ' · Pasamanos: ' + p.contacto_pasamanos + (enMano ? ' · Cerca de la mano: ' + enMano : '');
       ui('personas').append(el);
     }
     if (!f.personas.length) ui('personas').textContent = 'Sin personas detectadas en este instante.';
