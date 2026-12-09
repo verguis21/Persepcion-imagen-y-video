@@ -33,6 +33,21 @@
 
 Las métricas describen clasificación de postura y detección en estas muestras. Para evaluar el sistema de alerta completo todavía se necesitan eventos anotados, controles sin evento, falsas alertas por hora y tiempos de respuesta con cámara. La revisión humana debe conservar la posibilidad de confirmar o descartar un indicio.
 
+### Actualización del 8 de diciembre de 2026
+
+Se volvieron a procesar 38 fotogramas de seis videos reservados. Para las categorías agrupadas del panel, el candidato de 583 recortes reprodujo 16 aciertos de 21 y un F1 macro de 0,692. Se conserva como candidato experimental.
+
+| Detección | Resultado en la reserva a IoU ≥ 0,50 |
+|---|---|
+| Persona | 27 de 42 referencias recuperadas y 10 falsos positivos. |
+| Mochila | 3 de 23 referencias recuperadas y 1 falso positivo. |
+| Botella | 0 de 3 referencias recuperadas. |
+| Celular | 1 de 1 referencias confirmadas recuperada, con IoU de 0,749 y asociación a una mano. |
+
+La hoja inicial omitía el celular del segundo 2,00. La revisión ampliada confirmó el objeto y reclasificó como acierto la caja que se había contado como falso positivo. Dos instantes cercanos de la misma toma requieren corroboración. En desarrollo se confirmaron ocho fotogramas con celular de cuatro grabaciones. El flujo actual no lo vinculó a una mano en ninguno. La única caja global en esos ocho cuadros quedó fuera del objeto. Hace falta ampliar la reserva con grabaciones independientes para estimar el rendimiento por clase.
+
+En la prueba de navegador se cargó un MP4 real. El panel devolvió siete fotogramas separados por 0,2 s y descartó el cartel en los siete dentro del encuadre calibrado. También se comprobaron la comparación con contornos, el contrato de evidencia y el diseño a 390 píxeles. La revisión de celulares actualiza las referencias de evaluación. El panel sigue usando el detector configurado.
+
 ## 3. Qué vamos a agregar y cómo se comprueba
 
 | Orden | Trabajo pendiente | Evidencia para darlo por verificado |
