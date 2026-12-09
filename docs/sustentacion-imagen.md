@@ -40,7 +40,7 @@ Los 187 fotogramas etiquetados del lote del 4 de diciembre se obtuvieron a 1 fps
 
 ## Cómo abrirlo
 
-Para repetir la comprobación de objetos con los clips locales, entra a **Exposición**, abre **Recibir otro clip** y elige la revisión detallada de **0,2 s**. En el caso reservado con celular confirmado, salta a **2,00 s**, compara **Original** con **Detección y postura** y revisa la caja y la asociación a la persona en la evidencia descargable. En el clip del cartel, prueba el encuadre calibrado y comprueba que el panel registre el descarte. [Resultados del lote del 8 de diciembre](../Video-G-G-dev/informes/parte_c_informe_integral.md#actualización-del-8-de-diciembre-de-2026)
+Para repetir la comprobación de objetos con los clips locales, entra a **Exposición**, despliega **Cargar un clip o capturar desde Video**, elige **0,2 s · detallado** y usa **Abrir clip local**. En el caso reservado con celular confirmado, salta a **2,00 s** y abre **Detecciones y postura del flujo adaptativo** para comparar la caja con el original. Revisa la asociación a la persona en la evidencia descargable. En el clip del cartel, prueba el encuadre calibrado y comprueba que el panel registre el descarte. [Resultados del lote del 8 de diciembre](../Video-G-G-dev/informes/parte_c_informe_integral.md#actualización-del-8-de-diciembre-de-2026)
 
 En esta máquina, el panel de prueba usa **http://127.0.0.1:5089**. El servicio se inició en CPU con Video e Imagen. Puedes detenerlo con el botón del panel. La muestra HTML entregada junto al proyecto abre directamente desde archivos, permite comparar los tratamientos y descargar resultados incluso sin servidor.
 
