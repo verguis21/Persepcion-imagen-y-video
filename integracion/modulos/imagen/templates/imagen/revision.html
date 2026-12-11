@@ -1,81 +1,46 @@
 <section class="rev" id="revision-clip" aria-labelledby="rev-title">
   <header>
-    <h2 id="rev-title">Imagen · Revisión de clips</h2>
-    <p>Elige un instante y recorre su análisis desde el fotograma original hasta la postura.</p>
-  </header>
-  <details id="rev-live" open><summary>Entrada del clip</summary><div class="rev-controls">
+    <h2 id="rev-title">Revisión de clips</h2>
+    <p>Elige un fotograma para comparar el original con la mejora y revisar las detecciones.</p></header>
+  <details id="rev-live"><summary>Cargar un clip o capturar desde Video</summary><div class="rev-controls">
     <label><input type="checkbox" id="rev-auto" checked> Capturar 4 s cuando Video pase a riesgo alto</label>
     <button type="button" id="rev-mark" disabled>Marcar 4 s desde ahora</button>
     <label class="rev-upload">Abrir clip local<input id="rev-file" type="file" accept="video/mp4,video/webm,video/quicktime,.mov"></label>
     <label for="rev-interval">Intervalo <select id="rev-interval"><option value="1">1 s · rápido</option><option value="0.2">0,2 s · detallado</option></select></label>
     <span>Hasta 10,5 s · 18 MB</span>
-  </div>
-    <button type="button" id="rev-open-camera">Ir a Video en vivo</button>
-    <p id="rev-camera">Conecta la cámara en Video en vivo para capturar. También puedes abrir un clip guardado.</p>
-  </details>
+  </div></details>
   <div class="rev-controls"><button type="button" id="rev-example">Ver caso de muestra</button>
     <button type="button" id="rev-retry" hidden>Reintentar análisis</button></div>
   <p id="rev-state" role="status">Esperando una muestra.</p>
   <div id="rev-result" hidden>
-    <div class="rev-transfer">
-      <strong>Entrada a Imagen</strong>
-      <p id="rev-origin"></p>
-      <details id="rev-trigger" hidden><summary id="rev-trigger-caption">Fotograma de referencia de Video</summary><canvas id="rev-canvas"></canvas><p id="rev-trigger-text"></p></details>
-    </div>
-    <details id="rev-playback" hidden><summary>Reproducir clip</summary><video id="rev-recording" controls playsinline></video></details>
-    <h3>Instante del clip</h3>
+    <p id="rev-origin"></p>
+    <video id="rev-recording" controls playsinline hidden></video>
     <div class="rev-timeline" id="rev-times" aria-label="Instantes del clip"></div>
-    <div id="rev-stages" class="rev-stages" role="group" aria-label="Etapas de Imagen">
-      <button type="button" data-rev-stage="optica" aria-pressed="true">Calidad óptica</button>
-      <button type="button" data-rev-stage="mejora" aria-pressed="false">Mejora de imagen</button>
-      <button type="button" data-rev-stage="deteccion" aria-pressed="false">Personas y objetos</button>
-      <button type="button" data-rev-stage="entorno" aria-pressed="false">Entorno</button>
-      <button type="button" data-rev-stage="postura" aria-pressed="false">Postura</button>
+    <p id="rev-cue" class="rev-cue" hidden>Indicio de postura para revisión</p>
+    <label class="rev-mode">Tratamiento <select id="rev-mode"><option value="adaptativo">Adaptativo</option><option value="gamma">Corrección gamma</option><option value="clahe">CLAHE</option></select></label>
+    <div class="rev-pair">
+      <figure><img id="rev-original" alt="Fotograma original seleccionado"><figcaption>Original</figcaption></figure>
+      <figure><img id="rev-marked" alt="Mismo instante tras el tratamiento"><figcaption id="rev-caption"></figcaption></figure>
     </div>
-    <div class="rev-workspace">
-      <div class="rev-pair">
-        <figure><img id="rev-original" alt="Fotograma original seleccionado"><figcaption>Original</figcaption></figure>
-        <figure id="rev-comparison" hidden><img id="rev-marked" alt=""><figcaption id="rev-caption"></figcaption></figure>
-      </div>
-      <div class="rev-stage-detail" aria-live="polite">
-        <section data-rev-panel="optica">
-          <h3>Calidad del original</h3>
-          <p>Lee el brillo, el contraste y el detalle del fotograma antes de aplicar correcciones.</p>
-          <dl id="rev-optics" class="rev-data"></dl>
-        </section>
-        <section data-rev-panel="mejora" hidden>
-          <h3>Original y tratamiento</h3>
-          <label class="rev-mode">Tratamiento <select id="rev-mode"><option value="adaptativo">Adaptativo</option><option value="gamma">Corrección gamma</option><option value="clahe">CLAHE</option></select></label>
-          <p id="rev-ops"></p>
-          <div id="rev-optics-table"></div>
-        </section>
-        <section data-rev-panel="deteccion" hidden>
-          <h3>Personas y objetos</h3>
-          <p id="rev-association"></p>
-          <p id="rev-discards" hidden></p>
-          <div id="rev-metrics"></div>
-          <p>Las cajas de la tabla corresponden al detector global por variante. Los aciertos se miden con etiquetas de referencia.</p>
-        </section>
-        <section data-rev-panel="entorno" hidden>
-          <h3>Entorno y calibración</h3>
-          <dl id="rev-scene" class="rev-data"></dl>
-          <p id="rev-contour-note"></p>
-        </section>
-        <section data-rev-panel="postura" hidden>
-          <h3>Postura por persona</h3>
-          <p id="rev-cue" class="rev-cue" hidden>Indicio de postura para revisión</p>
-          <div id="rev-personas" class="rev-personas"></div>
-        </section>
-      </div>
-    </div>
-    <details class="rev-technical">
-      <summary>Detalles técnicos y contrato JSON</summary>
-      <p>Brillo y contraste: media y desviación del gris. Nitidez y detalle fino: Laplaciano y Fourier. Cajas y articulaciones: YOLO11, YOLO11-pose e IoU. Entorno: calibración, Canny y Hough. Postura: HOG, LBP, PCA, SVM y geometría de hombros y caderas.</p>
-      <p id="rev-limits"></p>
-      <p id="rev-contract"></p>
-      <pre id="rev-detail"></pre>
-      <div class="rev-controls"><a id="rev-json" download="evidencia-imagen.json">Descargar evidencia JSON</a>
-        <a id="rev-link" download="enlace-video.json">Descargar comparación y vínculo con Video</a></div>
+    <p id="rev-discards" hidden></p>
+    <details><summary>Mediciones y detecciones por objeto</summary>
+      <div id="rev-metrics"></div>
+      <p id="rev-ops"></p><small>Los aciertos se miden al comparar las cajas con etiquetas de referencia.</small>
     </details>
+    <details id="rev-quality" hidden>
+      <summary>Mejora adaptativa y mapa de contornos</summary>
+      <p id="rev-quality-ops"></p>
+      <div class="rev-pair">
+        <figure><img id="rev-quality-image" alt="Mejora adaptativa"><figcaption>Calidad adaptada</figcaption></figure>
+        <figure><img id="rev-quality-contours" alt="Mapa de contornos"><figcaption>Contornos</figcaption></figure>
+      </div>
+    </details>
+    <details><summary>Detecciones y postura del flujo adaptativo</summary><img id="rev-pose" alt="Personas, objetos y pose del análisis adaptativo">
+    <div id="rev-personas"></div>
+    </details>
+    <details><summary>Calidad, escena, objetos y limitaciones</summary><p id="rev-limits"></p><pre id="rev-detail"></pre></details>
+    <details id="rev-trigger" hidden><summary id="rev-trigger-caption">Fotograma de referencia de Video</summary><canvas id="rev-canvas"></canvas><p id="rev-trigger-text"></p></details>
+    <div class="rev-controls"><a id="rev-json" download="evidencia-imagen.json">Descargar evidencia JSON</a>
+      <a id="rev-link" download="enlace-video.json">Descargar comparación y vínculo con Video</a></div>
   </div>
 </section>

@@ -2,7 +2,7 @@
 // Laboratorio: no se insertan datos de demostración; solo JSON real de la API.
 const $ = id => document.getElementById(id);
 let respuestaActual = null, archivoUrl = null, fotoActual = null, filtroActual = 'todos';
-let vistasActuales = {}, etapaActiva = 'optica', muestraActiva = null, muestrasVisibles = [];
+let vistasActuales = {}, vistaActiva = 'deteccion', muestraActiva = null, muestrasVisibles = [];
 let enfocarPersona = true;
 const botonEncuadre = document.createElement('button');
 botonEncuadre.type = 'button';
@@ -10,17 +10,8 @@ botonEncuadre.id = 'encuadre-persona';
 botonEncuadre.textContent = 'Enfocar persona';
 botonEncuadre.setAttribute('aria-pressed', 'false');
 botonEncuadre.disabled = true;
-botonEncuadre.hidden = true;
 $('selector-vista').append(botonEncuadre);
-const ETAPAS = {
-  optica: {titulo:'Calidad del original'},
-  mejora: {titulo:'Antes y después', vista:'mejorada', comparacion:'Imagen tratada'},
-  deteccion: {titulo:'Personas y objetos', vista:'deteccion', comparacion:'Cajas y articulaciones'},
-  entorno: {titulo:'Entorno y calibración', vista:'contornos', comparacion:'Mapa de contornos'},
-  postura: {titulo:'Postura por persona', vista:'deteccion', comparacion:'Articulaciones y postura'}
-};
-const botonesEtapa = [...$('selector-vista').querySelectorAll('[data-etapa]')];
-const panelesEtapa = [...document.querySelectorAll('[data-panel-etapa]')];
+const VISTAS = {deteccion:'Detección y postura', mejorada:'Mejora de calidad', contornos:'Mapa de contornos'};
 const CLASES = {person:'Persona', 'cell phone':'Celular', backpack:'Mochila', handbag:'Bolso',
   suitcase:'Maleta', bottle:'Botella', cup:'Vaso', chair:'Silla'};
 const POSTURAS = {erguida:'De pie / erguida', inclinada:'Inclinada',
@@ -65,8 +56,8 @@ function localizarPersona(foto) {
 }
 function encuadrarVistas() {
   const objetivo = vistasActuales.original && localizarPersona(fotoActual);
-  const enfocado = Boolean(objetivo && enfocarPersona && !botonEncuadre.hidden);
-  botonEncuadre.disabled = !objetivo || botonEncuadre.hidden;
+  const enfocado = Boolean(objetivo && enfocarPersona);
+  botonEncuadre.disabled = !objetivo;
   botonEncuadre.classList.toggle('activo', enfocado);
   botonEncuadre.setAttribute('aria-pressed', String(enfocado));
   for (const id of ['original', 'anotada']) {
@@ -93,32 +84,29 @@ function encuadrarVistas() {
   }
 }
 function mostrarVista() {
-  const {titulo, vista, comparacion} = ETAPAS[etapaActiva];
-  const data = vistasActuales[vista];
-  $('panel-comparacion').hidden = !vista;
+  const imagen = $('anotada');
+  const data = vistasActuales[vistaActiva];
   estadoImagen('anotada', data);
-  $('anotada').alt = comparacion || '';
-  texto('titulo-comparacion', comparacion || '');
-  texto('titulo-etapa', titulo);
-  for (const boton of botonesEtapa) {
-    const activa = boton.dataset.etapa === etapaActiva;
-    boton.disabled = !fotoActual;
-    boton.classList.toggle('activo', activa);
-    boton.setAttribute('aria-pressed', String(activa));
+  imagen.alt = VISTAS[vistaActiva];
+  texto('titulo-comparacion', VISTAS[vistaActiva]);
+  for (const boton of $('selector-vista').querySelectorAll('button[data-vista]')) {
+    const vista = boton.dataset.vista;
+    boton.disabled = !vistasActuales[vista];
+    boton.classList.toggle('activo', vista === vistaActiva);
+    boton.setAttribute('aria-pressed', String(vista === vistaActiva));
   }
-  for (const panel of panelesEtapa) panel.hidden = panel.dataset.panelEtapa !== etapaActiva;
-  botonEncuadre.hidden = vista !== 'deteccion';
-  const operaciones = fotoActual?.preprocesamiento?.operaciones || [];
-  const nota = vista === 'deteccion'
-    ? operaciones.length
-      ? 'La detección recibió el fotograma preprocesado.'
-      : 'La detección recibió el fotograma sin correcciones.'
-    : '';
-  texto('estado-procesamiento', data ? nota : '');
+  const calidad = vistaActiva === 'deteccion' ? fotoActual?.preprocesamiento : fotoActual?.vista_calidad;
+  const operaciones = calidad?.operaciones;
+  const aplicado = !fotoActual ? '' : operaciones?.length
+    ? `Correcciones aplicadas: ${operaciones.join(', ')}.`
+    : 'El procesamiento conservó la imagen sin correcciones.';
+  texto('estado-procesamiento', vistaActiva === 'contornos'
+    ? 'Bordes calculados en grises sobre la imagen de calidad. ' + aplicado : aplicado);
   encuadrarVistas();
 }
 function configurarVistas(original, deteccion, mejorada, contornos) {
   vistasActuales = {original, deteccion, mejorada, contornos};
+  if (!vistasActuales[vistaActiva]) vistaActiva = 'deteccion';
   estadoImagen('original', original);
   mostrarVista();
 }
@@ -134,31 +122,21 @@ function señales(r) {
 function estadoDe(r) {
   return r?.nivel_revision_visual || (señales(r).some(s=>s.nivel==='revision')?'revision':señales(r).some(s=>s.nivel==='observacion')?'observacion':'informativo');
 }
-const METRICAS_CALIDAD = [
-  ['Luminosidad media', 'luminosidad'], ['Contraste', 'contraste'],
-  ['Nitidez estimada', 'nitidez_laplaciana'],
-  ['Zonas oscuras (%)', 'porcentaje_zonas_oscuras'],
-  ['Zonas sobreexpuestas (%)', 'porcentaje_zonas_sobreexpuestas']
-];
 function calidadD(r) {
-  const p = r.vista_calidad || r.preprocesamiento || {};
-  const original = p.antes || r.calidad_original || {};
-  const tratada = p.despues || {};
-  const detalle = r.evidencia_imagen?.calidad?.energia_alta_frecuencia;
-  $('calidad-optica').replaceChildren(
-    ...METRICAS_CALIDAD.map(([nombre, clave]) => celda(nombre, num(original[clave]))),
-    celda('Detalle fino (energía de alta frecuencia)', buenNumero(detalle) ? num(detalle * 100) + ' %' : 'Sin dato')
-  );
-  const motivo = document.createElement('p');
-  motivo.className = 'dato-nota';
-  motivo.textContent = p.operaciones?.length
-    ? 'Operaciones aplicadas: ' + p.operaciones.join(', ') + '.'
-    : p.modo ? 'Se conservaron los píxeles originales.' : 'Datos de tratamiento no disponibles.';
-  $('detalle-calidad').replaceChildren(
-    celda('Medida', 'Original → Tratada'),
-    ...METRICAS_CALIDAD.map(([nombre, clave]) => celda(nombre, num(original[clave]) + ' → ' + num(tratada[clave]))),
-    motivo
-  );
+  const p=r?.vista_calidad || r?.preprocesamiento || {}, a=p.antes||r?.calidad_original||{}, d=p.despues||{};
+  const zona=$('detalle-calidad');zona.replaceChildren();
+  const matriz=document.createElement('div');matriz.className='lista-datos';
+  matriz.append(celda('Indicador', 'Antes  →  Después'));
+  const metricas=[['Luminosidad','luminosidad'],['Contraste','contraste'],['Nitidez estimada','nitidez_laplaciana'],['Zonas oscuras (%)','porcentaje_zonas_oscuras'],['Zonas sobreexpuestas (%)','porcentaje_zonas_sobreexpuestas']];
+  for(const [nombre,key] of metricas)matriz.append(celda(nombre, `${num(a[key])} → ${num(d[key])}`));
+  zona.append(matriz);
+  const altaFrecuencia = r?.evidencia_imagen?.calidad?.energia_alta_frecuencia;
+  if (buenNumero(altaFrecuencia)) matriz.append(celda('Detalle fino en el original', `${num(altaFrecuencia * 100)} %`));
+  const operación=document.createElement('p');operación.className='dato-nota';
+  operación.textContent=(p.operaciones||[]).length?
+    `Correcciones aplicadas: ${p.operaciones.join(', ')}. Los cambios numéricos no garantizan más precisión.`:
+    'No se aplicaron correcciones: la evaluación adaptativa conservó la imagen o se eligió modo original.';
+  zona.append(operación);
 }
 function detallePosturas(r) {
   const zona = $('detalle-posturas');
@@ -179,15 +157,10 @@ function detallePosturas(r) {
       celda('Regla geométrica', indicio));
   }
   if (!candidatos.length) zona.textContent = 'Sin persona localizada en este fotograma.';
-
-}
-function detalleEntorno(r) {
   const escena = r.evidencia_imagen?.escena;
-  $('detalle-escena').replaceChildren(
-    celda('Calibración del encuadre', escena?.origen_zona === 'calibracion_manual' ? 'Aplicada' : 'Sin calibración'),
-    celda('Líneas de escalón', escena?.lineas_escalon_detectadas ?? 'No evaluables'),
-    celda('Referencia de pasamanos', escena?.pasamanos ? 'Disponible' : 'No disponible')
-  );
+  texto('detalle-escena', escena?.origen_zona === 'calibracion_manual'
+    ? `Vista calibrada · líneas de escalón visibles: ${escena.lineas_escalon_detectadas ?? 'no evaluables'}.`
+    : 'Vista sin calibración. No se estiman líneas de escalón ni pasamanos.');
 }
 function objetosD(r) {
   const caja=$('lista-objetos');caja.replaceChildren();
@@ -216,7 +189,7 @@ function mostrarDetalle(r,indice) {
     const bloque=document.createElement('article');bloque.className=`senal ${s.nivel||'informativo'}`;
     const h=document.createElement('strong'),p=document.createElement('p');h.textContent=s.titulo||s.codigo;p.textContent=s.detalle||'';bloque.append(h,p);avisos.append(bloque);
   }
-  objetosD(r); calidadD(r); detalleEntorno(r); detallePosturas(r);
+  objetosD(r);calidadD(r);detallePosturas(r);
   const lista=$('advertencias');lista.replaceChildren();
   for(const aviso of ((r.advertencias||[]).length?r.advertencias:['No hay advertencias técnicas adicionales.'])){
     const li=document.createElement('li');li.textContent=aviso;lista.append(li);
@@ -237,7 +210,6 @@ function seleccionarMuestra(muestra) {
     $('senales').replaceChildren();
     $('lista-objetos').replaceChildren();
     $('detalle-calidad').replaceChildren();
-    $('calidad-optica').replaceChildren();
     $('detalle-posturas')?.replaceChildren();
     if ($('detalle-escena')) texto('detalle-escena', '');
     $('detalle-tiempo').replaceChildren();
@@ -311,7 +283,7 @@ function globalEstado(cantidad, observaciones) {
 function mostrarResultado(res) {
   respuestaActual=res; const clip=res.resultado_clip;
   muestraActiva = null;
-  etapaActiva = 'optica';
+  vistaActiva = 'deteccion';
   enfocarPersona = true;
   if(clip){
     const r=clip.resultados||[], suma=clip.resumen_visual||{};
@@ -380,9 +352,9 @@ $('filtros').addEventListener('click',e=>{
   refrescarMuestras();
 });
 $('selector-vista').addEventListener('click', evento => {
-  const boton = evento.target.closest('button[data-etapa]:not(:disabled)');
+  const boton = evento.target.closest('button[data-vista]:not(:disabled)');
   if (!boton) return;
-  etapaActiva = boton.dataset.etapa;
+  vistaActiva = boton.dataset.vista;
   mostrarVista();
 });
 botonEncuadre.addEventListener('click', () => {
