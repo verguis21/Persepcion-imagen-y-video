@@ -48,6 +48,26 @@ La hoja inicial omitía el celular del segundo 2,00. La revisión ampliada confi
 
 En la prueba de navegador se cargó un MP4 real. El panel devolvió siete fotogramas separados por 0,2 s y descartó el cartel en los siete dentro del encuadre calibrado. También se comprobaron la comparación con contornos, el contrato de evidencia y el diseño a 390 píxeles. La revisión de celulares actualiza las referencias de evaluación. El panel sigue usando el detector configurado.
 
+### Actualización del 10 de diciembre de 2026
+
+Se copiaron 19 originales y se verificó su SHA-256. No hubo coincidencias exactas con otros 35 originales de los dos lotes previos consultados. Antes de evaluar se apartaron cinco tomas completas (`V02`, `V08`, `V13`, `V15` y `V19`) y se excluyeron tres fragmentos cortos del ajuste. Se extrajeron 57 fotogramas de referencia y se ampliaron 104 recortes de manos. Las cajas manuales comprenden 11 mochilas y 13 objetos en mano, repartidos entre desarrollo, validación y reserva. Las tomas comparten escena, sujeto aparente y contraluz, por lo que esta es una validación interna del encuadre.
+
+| Comparación en la reserva, IoU ≥ 0,50 | Aciertos | Falsos positivos | F1 |
+|---|---:|---:|---:|
+| Mochila, YOLO11n global a 0,35 | 0 de 6 | 0 | 0,000 |
+| Mochila, YOLO11n global a 0,15 | 2 de 6 | 0 | 0,500 |
+| Mochila, YOLO11n a 0,15 sobre el recorte de persona | 3 de 6 | 0 | 0,667 |
+| Mochila, candidato entrenado a 0,15 | 0 de 6 | 0 | 0,000 |
+| Botella, detector base y candidato sobre recortes de muñeca a 0,15 | 0 de 2 en ambos | 0 en ambos | 0,000 |
+| Celular, detector base sobre recortes de muñeca a 0,15 | 0 de 3 | 1 | 0,000 |
+| Celular, candidato sobre los mismos recortes a 0,15 | 0 de 3 | 0 | 0,000 |
+
+La prueba de mochila utilizó 15 fotogramas y la prueba de mano utilizó ocho recortes. Los YOLO11n ajustados completaron 16 épocas para mochila y 20 para celular y botella. También se probó YOLOv8s en ambas muestras y obtuvo los mismos totales que YOLO11n base a 0,15. El recorte de persona es la mejor variante observada para mochila en la reserva de este encuadre. Su precisión observada fue 3 de 3 y su recall fue 3 de 6. En la validación de desarrollo omitió las dos mochilas. Se mantienen los parámetros del panel y los pesos experimentales se conservan localmente.
+
+En los 15 fotogramas reservados de la comparación visual, gamma redujo la mediana de zonas oscuras de 25,20 % a 5,63 %. CLAHE elevó la varianza mediana del Laplaciano de 142,88 a 311,19. El tratamiento adaptativo con restauración la elevó a 298,48. Esa medida responde al realce de bordes. A 0,35, los tres tratamientos omitieron las seis mochilas. A 0,15, gamma y adaptativo recuperaron dos y CLAHE una. Los resultados respaldan mostrar gamma cuando interese aclarar sombras y conservar la comparación de tratamientos en la exposición.
+
+El [evaluador de cajas](../scripts/imagen_medir_objetos.py) calcula precisión, recall y F1 por clase sobre etiquetas YOLO completas. Un archivo de etiqueta vacío representa un control confirmado. Se verificaron 162 pruebas de Parte C y cuatro comprobaciones directas del conteo y las métricas. Los videos, recortes, referencias y pesos del lote están en `datos_nuevos_c/lote_2026-12-10/` en el equipo de trabajo. La subcarpeta `exposicion/` contiene tres casos con fotogramas cada 0,2 s, comparativas, contornos y cajas de referencia humana. Antes de activar el recorte de persona o volver a ajustar pesos, ampliar las cajas de objetos con distintas personas, iluminación y vistas, y reservar una sesión completa de otra jornada.
+
 ## 3. Qué vamos a agregar y cómo se comprueba
 
 | Orden | Trabajo pendiente | Evidencia para darlo por verificado |
