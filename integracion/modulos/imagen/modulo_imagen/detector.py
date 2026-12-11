@@ -1,4 +1,7 @@
 
+from functools import lru_cache
+from pathlib import Path
+
 import cv2
 from .modelos import modelo_deteccion, dispositivo
 
@@ -8,12 +11,31 @@ def __getattr__(nombre):
         return modelo_deteccion()
     raise AttributeError(nombre)
 
+
+@lru_cache(maxsize=1)
+def _cargar_celular(pesos):
+    from ultralytics import YOLO
+
+    modelo = YOLO(str(pesos))
+    if list(modelo.names.values()) != ["cell phone"]:
+        raise ValueError("El especialista debe tener solo la clase cell phone.")
+    return modelo
+
+
+def _especialista_celular():
+    pesos = Path("models/imagen/celular_fpi.pt")
+    return _cargar_celular(pesos.resolve()) if pesos.is_file() else None
+
+
 def detectar_imagen(frame):
     modelo = modelo_deteccion()
+    especialista = _especialista_celular()
+    clases = {"classes": [i for i, nombre in modelo.names.items() if nombre != "cell phone"]} if especialista else {}
     resultados = modelo.predict(device=dispositivo(),
         source=frame,
         conf=0.35,
-        verbose=False
+        verbose=False,
+        **clases
     )
 
     imagen_anotada = resultados[0].plot()
@@ -33,6 +55,16 @@ def detectar_imagen(frame):
                 "bbox": [round(x, 2) for x in coordenadas]
             })
 
+    if especialista is not None:
+        resultado = especialista.predict(source=frame, device=dispositivo(), imgsz=640,
+                                          conf=0.45, verbose=False)[0]
+        for caja in resultado.boxes:
+            coordenadas = caja.xyxy[0].tolist()
+            confianza = float(caja.conf[0])
+            detecciones.append({"clase": "cell phone", "confianza": round(confianza, 3),
+                                "bbox": [round(x, 2) for x in coordenadas]})
+            x1, y1, x2, y2 = map(int, coordenadas)
+            cv2.rectangle(imagen_anotada, (x1, y1), (x2, y2), (0, 200, 255), 2)
     return imagen_anotada, detecciones
 
 
@@ -73,6 +105,8 @@ def buscar_celulares_en_manos(frame, personas, *, confianza_minima=0.23, max_rec
     Limitamos recortes y evitamos cambios de coordenadas. No garantiza reconocer
     celulares pequeños, borrosos u ocultos; aumenta cómputo y falsos positivos.
     """
+    if _especialista_celular() is not None:
+        return []
     modelo = modelo_deteccion()
     nombres = modelo.names
     pares = nombres.items() if isinstance(nombres, dict) else enumerate(nombres)

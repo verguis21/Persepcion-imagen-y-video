@@ -33,7 +33,12 @@ def main(argv=None):
         if not args.carpeta_calibraciones.is_dir():
             parser.error('No existe la carpeta indicada en --carpeta-calibraciones')
         app.config['IMAGEN_CARPETA_CALIBRACIONES'] = args.carpeta_calibraciones.resolve()
-    app.run(host='127.0.0.1', port=args.puerto, debug=False, threaded=False)
+    pesos_celular = Path(__file__).resolve().parents[1] / 'weights' / 'celular_fpi.pt'
+    if pesos_celular.is_file():
+        from .modulo_imagen.detector import configurar_modelo_celular
+
+        configurar_modelo_celular(pesos_celular)
+    app.run(host='127.0.0.1', port=args.puerto, debug=False, threaded=True)
 
 
 if __name__ == '__main__':

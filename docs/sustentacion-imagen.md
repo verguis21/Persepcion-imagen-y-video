@@ -42,3 +42,26 @@ En otra instalación, usar el instalador del repositorio de Video, preparar los 
 
 Los originales del clip cargado se procesan temporalmente. Las descargas de evidencia y comparación quedan bajo control del operador. Este prototipo y sus imágenes se prepararon para demostración local.
 
+
+
+## Cierre de la demostración
+
+El laboratorio muestra, por fotograma, calidad óptica, correcciones, personas y objetos, entorno y postura. Media y desviación del gris describen luminosidad y contraste. Laplaciano y Fourier aportan indicadores de detalle. Gamma, CLAHE y el modo adaptativo se comparan sobre el mismo instante y se conserva el original. YOLO11 localiza personas y objetos. YOLO11-pose estima articulaciones; IoU asocia sus recuadros. Si solo se obtiene la pose, su caja también sirve para el acercamiento y para el clasificador. La calibración es específica del encuadre y Canny/Hough cuenta líneas dentro de la zona calibrada. En una vista sin calibración, la interfaz deja esa medición como no evaluable.
+
+El SVM recibe los recortes de persona, con HOG y LBP, escalado y PCA. La interfaz muestra por separado la clase estimada y la regla geométrica de hombros y caderas. La salida horizontal de una regla visual se presenta como indicio. En el piloto, se añadieron etiquetas de desarrollo de dos lotes a las históricas y se evaluaron 32 recortes de seis grabaciones reservadas del lote del 8 de diciembre. La evaluación mide la clasificación con cajas previamente anotadas.
+
+| Clase | SVM histórico | SVM ampliado |
+|---|---:|---:|
+| Erguida | 8/10 | 9/10 |
+| Inclinada | 2/3 | 2/3 |
+| Sentada o agachada | 4/8 | 5/8 |
+| Horizontal | 0/11 | 0/11 |
+| Total | 14/32 | 16/32 |
+
+Para repetir el entrenamiento desde `Video-G-G-dev`, ejecutar `python -m scripts.imagen_piloto_posturas --datos RUTA_DATOS --salida RUTA_RESULTADOS`. Colocar el candidato elegido en `runs/imagen/postura_svm.joblib` o pasar `--modelo-postura RUTA_MODELO` al iniciar el laboratorio. En el panel integrado usar `IMAGEN_MODELO_POSTURA`. Los pesos de celular se instalan localmente como `Video-G-G-dev/weights/celular_fpi.pt` en el laboratorio y `models/imagen/celular_fpi.pt` en el panel integrado. Con ese archivo, el especialista produce las cajas de celular y el general las demás clases.
+
+**Resultados y contratiempos.** En la muestra local de calidad hubo 3/23 mochilas y 0/3 botellas acertadas, sin aumento al aplicar los tratamientos. El especialista encontró los dos celulares anotados de una misma toma, junto a la escalera. En 80 imágenes externas de prueba, a 640 px y umbral 0,45, obtuvo 17 aciertos de 40 y 8 falsos positivos. La baja cobertura de posturas horizontales y objetos pequeños, los falsos positivos y la calibración por encuadre limitan el piloto. Las cifras corresponden a sus respectivas muestras.
+
+**Límite entre Video e Imagen.** Video v5 procesa la cámara y emite la señal temporal y el identificador del cuadro. En Exposición, la cámara del navegador graba los cuatro segundos posteriores al paso a señal alta si está habilitada la captura automática. También permite marcar manualmente o cargar un archivo. Imagen empieza al recibir el clip por REST y devuelve evidencia `imagen-evidencia-1.0` para un consumidor de Predicción. La recepción efectiva por el módulo de Predicción y la validación en una escalera con cámara física quedan pendientes. La demostración usa un servidor local.
+
+**Normativa peruana y evidencia.** La Ley 29733 y su Reglamento (D. S. 016-2024-JUS), así como la directiva peruana de videovigilancia cuando corresponda, son referencias para revisar finalidad, información a las personas, acceso y conservación. En el piloto se comprobó procesamiento local y borrado del archivo temporal del servidor tras el análisis. Esto documenta controles puntuales. Una instalación real debe validar sus avisos, autorización y política de conservación con la institución. [Reglamento oficial](https://www.gob.pe/institucion/anpd/normas-legales/6554453-16-2024-jus) · [Directiva de videovigilancia](https://www.gob.pe/institucion/minjus/noticias/77861-minjusdh-aprueba-directiva-para-el-tratamiento-de-datos-personales-mediante-sistemas-de-videovigilancia).
