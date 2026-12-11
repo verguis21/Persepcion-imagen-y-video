@@ -1,0 +1,126 @@
+{
+  "mochila": {
+    "configuracion": {
+      "model": "yolo11n.pt",
+      "epochs": 16,
+      "imgsz": 640,
+      "batch": 4,
+      "freeze": 10,
+      "mosaic": 0,
+      "workers": 0,
+      "device": "cpu",
+      "seed": 42,
+      "patience": 0
+    },
+    "muestras_por_particion": {
+      "train": 18,
+      "val": 5,
+      "test": 15
+    },
+    "mejor_map50_95_validacion_observado": {
+      "epoca": 4,
+      "map50_95": 0.00181,
+      "map50": 0.00328
+    },
+    "evaluacion_reserva": {
+      "imagenes": 15,
+      "iou": 0.5,
+      "resumen": {
+        "0.35": {
+          "mochila": {
+            "TP": 0,
+            "FP": 0,
+            "FN": 6,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          }
+        },
+        "0.15": {
+          "mochila": {
+            "TP": 0,
+            "FP": 0,
+            "FN": 6,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          }
+        }
+      }
+    },
+    "sha256_pesos": {
+      "best.pt": "ea8f46dab34a13bba489c2ee852cb23cf8e38671f8d4f1e61821ddd793e07fb9",
+      "last.pt": "b6b58294b16188a2d6522fbbbf852f38727e637a93d1d48481c5eee37ba79677"
+    }
+  },
+  "manos": {
+    "configuracion": {
+      "model": "yolo11n.pt",
+      "epochs": 20,
+      "imgsz": 320,
+      "batch": 6,
+      "freeze": 10,
+      "mosaic": 0,
+      "workers": 0,
+      "device": "cpu",
+      "seed": 42,
+      "patience": 0
+    },
+    "muestras_por_particion": {
+      "train": 21,
+      "val": 3,
+      "test": 8
+    },
+    "mejor_map50_95_validacion_observado": {
+      "epoca": 9,
+      "map50_95": 0.44796,
+      "map50": 0.49958
+    },
+    "evaluacion_reserva": {
+      "imagenes": 8,
+      "iou": 0.5,
+      "resumen": {
+        "0.35": {
+          "botella": {
+            "TP": 0,
+            "FP": 0,
+            "FN": 2,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "celular": {
+            "TP": 0,
+            "FP": 0,
+            "FN": 3,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          }
+        },
+        "0.15": {
+          "botella": {
+            "TP": 0,
+            "FP": 0,
+            "FN": 2,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "celular": {
+            "TP": 0,
+            "FP": 0,
+            "FN": 3,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          }
+        }
+      }
+    },
+    "sha256_pesos": {
+      "best.pt": "9e2c9e53cc7168e25c20d66b090453ef003854b59e98206395a2b169d9d1c7b2",
+      "last.pt": "f373edf6e37a3ee19190a7edb752412b893556fe55789005076c09524de589c6"
+    }
+  }
+}

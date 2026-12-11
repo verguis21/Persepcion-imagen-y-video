@@ -50,6 +50,8 @@ En la prueba de navegador se cargó un MP4 real. El panel devolvió siete fotogr
 
 ### Actualización del 10 de diciembre de 2026
 
+[Historial por época, configuración y métricas de los dos candidatos](entrenamiento_objetos_2026-12-10/README.md)
+
 Se copiaron 19 originales y se verificó su SHA-256. No hubo coincidencias exactas con otros 35 originales de los dos lotes previos consultados. Antes de evaluar se apartaron cinco tomas completas (`V02`, `V08`, `V13`, `V15` y `V19`) y se excluyeron tres fragmentos cortos del ajuste. Se extrajeron 57 fotogramas de referencia y se ampliaron 104 recortes de manos. Las cajas manuales comprenden 11 mochilas y 13 objetos en mano, repartidos entre desarrollo, validación y reserva. Las tomas comparten escena, sujeto aparente y contraluz, por lo que esta es una validación interna del encuadre.
 
 | Comparación en la reserva, IoU ≥ 0,50 | Aciertos | Falsos positivos | F1 |

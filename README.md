@@ -2,6 +2,10 @@
 
 Para la sustentación, descarga [Comparacion_tecnica_Imagen.html](Comparacion_tecnica_Imagen.html) con **Download raw file** y ábrelo en el navegador. La muestra real de cuatro segundos permite elegir un fotograma, comparar tratamientos y descargar las mediciones. En el segundo 2, gamma eleva la luminosidad de 121,22 a 139,43 y el detector devuelve dos cajas de persona en ambas imágenes.
 
+## Último entrenamiento de objetos
+
+El lote del 10 de diciembre incluye los candidatos de mochila, botella y celular. El informe muestra las curvas por época, los parámetros del ajuste y los resultados con videos reservados. [Ver el entrenamiento y sus métricas](Video-G-G-dev/informes/entrenamiento_objetos_2026-12-10/README.md)
+
 ## Ejecutar el panel con cámara
 
 1. Descarga o clona esta rama. Con Git y Python 3 disponibles, ejecuta `python preparar_panel.py` desde la raíz.
