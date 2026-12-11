@@ -3,7 +3,8 @@ import json
 from pathlib import Path
 import pytest
 
-from modulos.imagen.clips import contexto_disparo
+from modulos.imagen.clips import contexto_disparo, intervalo_revision
+from modulos.imagen.modulo_imagen.analizador_clip import tiempos_muestreo
 from modulos.imagen.modulo_imagen.evidencia import validar_evidencia
 
 
@@ -18,6 +19,14 @@ def test_caja_en_pixeles_del_mismo_fotograma():
 def test_sin_identificador_no_se_puede_enlazar():
     with pytest.raises(ValueError):
         contexto_disparo({"frame_id": None, "size": [640,360], "detections": []})
+
+
+def test_revision_detallada_muestrea_cada_dos_decimas():
+    intervalo = intervalo_revision('0.2')
+    assert tiempos_muestreo(1.01, intervalo) == [0, 0.2, 0.4, 0.6, 0.8, 1.0]
+    assert intervalo_revision('1') == 1
+    with pytest.raises(ValueError, match='intervalo'):
+        intervalo_revision('0.01')
 
 
 def test_caso_compartido_conserva_instantes_y_contrato():

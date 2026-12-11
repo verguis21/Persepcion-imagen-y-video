@@ -61,10 +61,23 @@ def preparar_video(origen, destino, formato):
         raise ValueError("No se pudo leer el clip. Prueba con MP4 o WebM.") from exc
 
 
-def analizar_muestra(archivo, camara, zona=None):
+def intervalo_revision(valor):
+    intervalos = {"1": 1.0, "0.2": 0.2}
+    if valor not in intervalos:
+        raise ValueError("El intervalo de revisión debe ser 1 s o 0,2 s.")
+    return intervalos[valor]
+
+
+def analizar_muestra(archivo, camara, zona=None, *, intervalo_s=1.0):
     from .modulo_imagen.analizador_clip import analizar_clip
+    from .modulo_imagen.carteles import caja_de_cartel, cargar_referencia_cartel, localizar_cartel
     from .modulo_imagen.detector import detectar_imagen
-    from .modulo_imagen.preprocesamiento import mejorar_imagen
+    from .modulo_imagen.preprocesamiento import mejorar_imagen, vistas_calidad
+    carpeta_referencias = os.environ.get("IMAGEN_CARPETA_CALIBRACIONES")
+    referencia = (cargar_referencia_cartel(camara, carpeta_referencias)
+                  if carpeta_referencias else None)
+    if referencia is None and carpeta_referencias and camara == "archivo_local":
+        referencia = cargar_referencia_cartel("laboratorio", carpeta_referencias)
     ruta_modelo = os.environ.get("IMAGEN_MODELO_POSTURA")
     modelo = None
     if ruta_modelo:
@@ -85,7 +98,8 @@ def analizar_muestra(archivo, camara, zona=None):
             raise ValueError("Selecciona un archivo MP4, MOV o WebM")
         ruta = carpeta / "analisis.avi"
         preparar_video(origen, ruta, formato)
-        enriquecer = crear_enriquecedor(modelo_postura=modelo, calibracion=cal)
+        enriquecer = crear_enriquecedor(modelo_postura=modelo, calibracion=cal,
+                                       referencia_cartel=referencia)
         muestras = []
 
         def vista(frame):
@@ -99,7 +113,8 @@ def analizar_muestra(archivo, camara, zona=None):
 
         def comparar(original, dato):
             enriquecer(original, dato)
-            vistas = {"variantes": {}}
+            zona_cartel = localizar_cartel(original, referencia)
+            vistas = {"variantes": {}, "falsos_positivos": dato.get("falsos_positivos", [])}
             detecciones_originales = []
             for modo in ("original", "adaptativo", "gamma", "clahe"):
                 imagen, meta = mejorar_imagen(original, modo=modo)
@@ -107,13 +122,19 @@ def analizar_muestra(archivo, camara, zona=None):
                     _, detecciones = detectar_imagen(imagen)
                 else:
                     detecciones = detecciones_originales
+                detecciones = [d for d in detecciones
+                               if d["clase"] != "person" or not caja_de_cartel(d["bbox"], zona_cartel)]
                 if modo == "original":
                     detecciones_originales = detecciones
                 vistas["variantes"][modo] = {"imagen": vista(imagen), "medidas": meta["despues"],
                                              "operaciones": meta["operaciones"], "detecciones": detecciones}
+            mejora, contornos, calidad = vistas_calidad(original)
+            vistas["calidad_adaptada"] = {"imagen": vista(mejora), "contornos": vista(contornos),
+                                         "operaciones": calidad["operaciones"], "medidas": calidad["despues"]}
             muestras.append(vistas)
 
-        resultado, anotadas = analizar_clip(ruta, intervalo_s=1, enriquecer=comparar)
+        resultado, anotadas = analizar_clip(ruta, intervalo_s=intervalo_s, enriquecer=comparar,
+                                           referencia_cartel=referencia)
         evidencia = construir_evidencia(resultado, clip_id=clip_id, camara_id=camara)
         if not evidencia["fotogramas"]:
             raise ValueError("No se pudo extraer ningún fotograma")
@@ -139,6 +160,7 @@ def revision():
     if not _ANALISIS.acquire(blocking=False):
         return jsonify(error="Imagen está procesando otra muestra. Reintenta con este clip."), 409
     try:
+        intervalo = intervalo_revision(request.form.get("intervalo_s", "1"))
         disparo = None
         zona = None
         if motivo != "archivo":
@@ -148,9 +170,11 @@ def revision():
             disparo = contexto_disparo(json.loads(datos))
             # La zona del panel corresponde exclusivamente a su cámara en vivo.
             zona = current_app.extensions["escaleras"].inferencer.engine.zone
-        evidencia, muestras = analizar_muestra(archivo, "archivo_local" if disparo is None else "camara_panel", zona)
+        evidencia, muestras = analizar_muestra(archivo, "archivo_local" if disparo is None else "camara_panel",
+                                              zona, intervalo_s=intervalo)
         return jsonify(evidencia=evidencia, muestras=muestras, enlace_video={
-            "motivo": motivo, "disparo": disparo, "clip_id": evidencia["clip"]["clip_id"]})
+            "motivo": motivo, "disparo": disparo, "intervalo_s": intervalo,
+            "clip_id": evidencia["clip"]["clip_id"]})
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
     except Exception:

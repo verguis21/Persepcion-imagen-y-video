@@ -1,6 +1,12 @@
 (() => {
   const ui = id => document.getElementById('rev-' + id);
   const label = {adaptativo:'Adaptativo', gamma:'Gamma', clahe:'CLAHE'};
+  const objetos = {'cell phone':'Celular', backpack:'Mochila', handbag:'Bolso',
+    suitcase:'Maleta', bottle:'Botella', cup:'Taza', chair:'Silla'};
+  const posturas = {de_pie:'De pie', erguida:'De pie', inclinada:'De pie',
+    agachada_o_sentada:'Sentada o agachada', horizontal:'Horizontal para revisión'};
+  const paraRevision = foto => foto.personas.some(p =>
+    ['inclinacion_para_revision', 'postura_horizontal_posible'].includes(p.postura_reglas_pose));
   const numero = new Intl.NumberFormat('es-PE', {maximumFractionDigits:2});
   let shown, chosen = 0, recent, busy = false, recorder, timer, lastFid = '', high = false;
   let retry, epoch = 0, urls = [], triggerPreview, sampleRequest = 0;
@@ -13,16 +19,34 @@
   function enable() {
     ui('mark').disabled = busy || !recent || typeof MediaRecorder === 'undefined';
     ui('file').disabled = busy;
+    ui('interval').disabled = busy;
     ui('example').disabled = busy;
     ui('retry').hidden = busy || !retry;
   }
   function snapshot(index) {
     chosen = index;
     const f = shown.evidencia.fotogramas[index], views = shown.muestras[index];
+    ui('cue').hidden = !paraRevision(f);
     const mode = ui('mode').value, a = views.variantes.original, b = views.variantes[mode];
     ui('original').src = a.imagen; ui('marked').src = b.imagen; ui('pose').src = views.anotado;
     ui('caption').textContent = label[mode];
     ui('ops').textContent = 'Operaciones aplicadas: ' + (b.operaciones.join(', ') || 'ninguna; se conservaron los píxeles originales') + '.';
+    const descartes = views.falsos_positivos?.length || 0;
+    const aviso = ui('discards');
+    if (aviso) {
+      aviso.hidden = descartes === 0;
+      aviso.textContent = descartes ? `Cartel reconocido: ${descartes} falsas detecciones descartadas.` : '';
+    }
+    const adaptada = views.calidad_adaptada;
+    const panelCalidad = ui('quality');
+    if (panelCalidad) {
+      panelCalidad.hidden = !adaptada;
+      if (adaptada) {
+        ui('quality-image').src = adaptada.imagen;
+        ui('quality-contours').src = adaptada.contornos;
+        ui('quality-ops').textContent = 'Operaciones: ' + (adaptada.operaciones.join(', ') || 'ninguna') + '.';
+      }
+    }
     const count = (v, name) => v.detecciones.filter(obj => obj.clase === name).length;
     const metrics = [
       ['Luminosidad media',a.medidas.luminosidad,b.medidas.luminosidad],
@@ -31,6 +55,11 @@
       ['Cajas de persona · YOLO global',count(a,'person'),count(b,'person')],
       ['Cajas de celular · YOLO global',count(a,'cell phone'),count(b,'cell phone')]
     ];
+    for (const [clase, nombre] of Object.entries(objetos)) {
+      if (clase === 'cell phone') continue;
+      const antes = count(a, clase), despues = count(b, clase);
+      if (antes || despues) metrics.push([nombre + ' · YOLO global', antes, despues]);
+    }
     const table = document.createElement('table');
     const head = table.createTHead().insertRow();
     for (const title of ['Medida','Original',label[mode],'Cambio']) {
@@ -47,7 +76,11 @@
     ui('personas').replaceChildren();
     for (const [i,p] of f.personas.entries()) {
       const el = document.createElement('p');
-      el.textContent = 'Persona ' + (i+1) + ' · Regla: ' + p.postura_reglas_pose + ' · SVM: ' + p.postura_clasificador + ' · Pasamanos: ' + p.contacto_pasamanos;
+      const enMano = (p.objetos_en_mano || []).map(o => objetos[o.clase] || o.clase).join(', ');
+      const regla = p.postura_reglas_pose === 'postura_horizontal_posible'
+        ? 'Horizontal para revisión' : p.postura_reglas_pose;
+      const postura = posturas[p.postura_clasificador] || p.postura_clasificador;
+      el.textContent = 'Persona ' + (i+1) + ' · Regla: ' + regla + ' · SVM: ' + postura + ' · Pasamanos: ' + p.contacto_pasamanos + (enMano ? ' · Cerca de la mano: ' + enMano : '');
       ui('personas').append(el);
     }
     if (!f.personas.length) ui('personas').textContent = 'Sin personas detectadas en este instante.';
@@ -66,10 +99,17 @@
     ui('times').replaceChildren();
     data.evidencia.fotogramas.forEach((f,i) => {
       const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = f.segundo_s + ' s';
+      if (paraRevision(f)) {
+        btn.classList.add('rev-review');
+        btn.setAttribute('aria-label', btn.textContent + ', para revisión');
+      }
       btn.onclick = () => snapshot(i); ui('times').append(btn);
     });
     const trace = data.enlace_video.disparo;
     ui('trigger').hidden = !trace;
+    const alta = Boolean(trace && data.enlace_video.motivo === 'senal_alta');
+    ui('trigger').classList.toggle('rev-alert', alta);
+    ui('trigger-caption').textContent = alta ? 'Disparo de señal alta de Video' : 'Fotograma de referencia de Video';
     triggerPreview = originImage;
     if (trace && originImage) {
       const pic = new Image(); pic.onload = () => {
@@ -119,6 +159,7 @@
     say('Imagen está midiendo los fotogramas y comparando los tratamientos…');
     const form = new FormData();
     form.set('clip',input.file,input.filename); form.set('motivo',input.reason);
+    form.set('intervalo_s',input.intervalo);
     if (input.trigger) form.set('disparo',JSON.stringify(input.trigger.meta));
     try {
       const r = await fetch('/api/imagen/v1/revision',{method:'POST',body:form});
@@ -146,7 +187,8 @@
         clearTimeout(timer); recorder = null;
         if (failed || !chunks.length) { busy = false; enable(); say('Clip vacío o interrumpido. Vuelve a marcarlo.'); return; }
         const file = new Blob(chunks,{type}); const ext = type.includes('mp4') ? 'mp4' : 'webm';
-        submit({file,filename:'captura.'+ext,reason,trigger:origin,name:reason==='manual'?'Marcado por el operador':'Cambio a señal alta de Video'});
+        submit({file,filename:'captura.'+ext,reason,intervalo:ui('interval').value,trigger:origin,
+          name:reason==='manual'?'Marcado por el operador':'Cambio a señal alta de Video'});
       };
       rec.start(); recorder = rec; busy = true; retry = null; sampleRequest++; enable();
       say('Grabando los cuatro segundos posteriores a la selección…');
@@ -177,7 +219,7 @@
     const file = e.target.files[0]; e.target.value = '';
     if (!file) return;
     if (file.size > 18*1024*1024) { say('El clip supera 18 MB.'); return; }
-    submit({file,filename:file.name,reason:'archivo',name:file.name});
+    submit({file,filename:file.name,reason:'archivo',intervalo:ui('interval').value,name:file.name});
   };
   if (window.casoImagen) { ui('live').hidden = true; ui('example').hidden = true; }
   enable(); example();

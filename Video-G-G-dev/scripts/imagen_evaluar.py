@@ -18,12 +18,11 @@ from pathlib import Path
 import numpy as np
 from sklearn.metrics import confusion_matrix, f1_score
 
-from app.modulo_imagen.clasificador_postura import CLASES, cargar_modelo
+from app.modulo_imagen.clasificador_postura import ESQUEMAS_POSTURA, agrupar_postura, cargar_modelo
 from app.modulo_imagen.evidencia import CORRESPONDENCIA_REGLA_CLASIFICADOR, DETECCION_DOBLE
 from scripts.imagen_preparar_etiquetado import emparejar_por_iou, iou, leer_etiquetas
 
 PREDICCIONES_EXTRA = ('no_evaluable', 'no_disponible', 'no_detectada')
-PREDICCIONES = CLASES + PREDICCIONES_EXTRA
 
 
 def _entero_ratio(a: int, b: int) -> str:
@@ -37,15 +36,17 @@ def _mediana_rango(valores: list[float]) -> str:
             f'rango {min(valores):.2f}–{max(valores):.2f} (n={len(valores)})')
 
 
-def _matriz(y_true: list[str], y_pred: list[str]) -> np.ndarray:
-    """Clases reales = 4; columnas extra conservan fallos de detección."""
-    matriz = np.zeros((len(CLASES), len(PREDICCIONES)), dtype=int)
+def _matriz(y_true: list[str], y_pred: list[str], clases) -> np.ndarray:
+    """Las columnas extra conservan fallos de detección y evaluación."""
+    predicciones = clases + PREDICCIONES_EXTRA
+    matriz = np.zeros((len(clases), len(predicciones)), dtype=int)
     for real, pred in zip(y_true, y_pred):
-        matriz[CLASES.index(real), PREDICCIONES.index(pred if pred in PREDICCIONES else 'no_evaluable')] += 1
+        prediccion = pred if pred in predicciones else 'no_evaluable'
+        matriz[clases.index(real), predicciones.index(prediccion)] += 1
     return matriz
 
 
-def _figura_matriz(matriz, titulo, destino):
+def _figura_matriz(matriz, titulo, destino, clases):
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -55,10 +56,11 @@ def _figura_matriz(matriz, titulo, destino):
     ax.set_title(titulo)
     ax.set_xlabel('Predicción')
     ax.set_ylabel('Etiqueta humana')
-    ax.set_xticks(range(len(PREDICCIONES)), PREDICCIONES, rotation=35, ha='right')
-    ax.set_yticks(range(len(CLASES)), CLASES)
-    for i in range(len(CLASES)):
-        for j in range(len(PREDICCIONES)):
+    predicciones = clases + PREDICCIONES_EXTRA
+    ax.set_xticks(range(len(predicciones)), predicciones, rotation=35, ha='right')
+    ax.set_yticks(range(len(clases)), clases)
+    for i in range(len(clases)):
+        for j in range(len(predicciones)):
             ax.text(j, i, str(matriz[i, j]), ha='center', va='center', fontsize=9)
     fig.tight_layout()
     fig.savefig(destino, dpi=140)
@@ -102,21 +104,25 @@ def _alinear(filas_personas: list[dict], pred_personas: list[dict]):
     return resultado
 
 
-def _resumen_clasificador(real, pred):
-    m = _matriz(real, pred)
+def _resumen_clasificador(real, pred, clases):
+    m = _matriz(real, pred, clases)
     recall = {c: {'correctos': int(m[i, i]), 'total': int(m[i].sum())}
-              for i, c in enumerate(CLASES)}
-    f1 = float(f1_score(real, pred, labels=list(CLASES), average='macro',
+              for i, c in enumerate(clases)}
+    precision = {c: {'correctos': int(m[i, i]), 'total': int(m[:, i].sum())}
+                 for i, c in enumerate(clases)}
+    f1 = float(f1_score(real, pred, labels=list(clases), average='macro',
                         zero_division=0)) if real else None
-    return {'matriz': m, 'recall': recall, 'f1_macro': f1,
+    return {'matriz': m, 'precision': precision, 'recall': recall, 'f1_macro': f1,
             'aciertos': sum(1 for a, b in zip(real, pred) if a == b),
             'n': len(real)}
 
 
 def resumir_evidencias(etiquetas: list[dict], evidencias: dict[str, dict],
                        tiempos_clip_ms: dict[str, float], *,
-                       clips_calibrados: frozenset[str] = frozenset()) -> dict:
+                       clips_calibrados: frozenset[str] = frozenset(), esquema_postura='detalle') -> dict:
     """Calcula métricas únicamente a partir del etiquetado humano y JSON real."""
+    clases = ESQUEMAS_POSTURA[esquema_postura]
+    predicciones = clases + PREDICCIONES_EXTRA
     grupos_hoja = defaultdict(list)
     for f in etiquetas:
         if f.get('clip_id') in evidencias:
@@ -193,17 +199,23 @@ def resumir_evidencias(etiquetas: list[dict], evidencias: dict[str, dict],
                 conteo['celulares_reales_declarados'] += fila_foto['celulares_reales']
             for i, gt in enumerate(gt_personas):
                 observado = pares.get(i)
-                clase = (gt.get('postura') or '').strip()
+                clase = agrupar_postura((gt.get('postura') or '').strip(), esquema_postura)
                 if clase == 'no_se_ve':
                     conteo['no_se_ve_excluida'] += 1
-                elif clase in CLASES:
+                elif clase == 'horizontal' and esquema_postura == 'agrupadas':
+                    conteo['horizontales_revision'] += 1
+                    if observado and observado.get('postura_reglas_pose') == 'postura_horizontal_posible':
+                        conteo['horizontales_marcadas'] += 1
+                elif clase in clases:
                     svm = (observado.get('postura_clasificador') if observado else 'no_detectada') or 'no_evaluable'
                     regla_raw = observado.get('postura_reglas_pose') if observado else None
                     regla = (CORRESPONDENCIA_REGLA_CLASIFICADOR.get(regla_raw, 'no_evaluable')
                              if observado else 'no_detectada')
+                    svm = agrupar_postura(svm, esquema_postura)
+                    regla = agrupar_postura(regla, esquema_postura)
                     reales.append(clase)
-                    pred_svm.append(svm if svm in PREDICCIONES else 'no_evaluable')
-                    pred_regla.append(regla)
+                    pred_svm.append(svm if svm in predicciones else 'no_evaluable')
+                    pred_regla.append(regla if regla in predicciones else 'no_evaluable')
                     if svm != clase:
                         errores.append((clip_id, gt['fotograma'], clase, svm))
                 # Objetos en mano: evalúa exclusivamente filas humanas etiquetadas.
@@ -243,11 +255,12 @@ def resumir_evidencias(etiquetas: list[dict], evidencias: dict[str, dict],
                     if tacto == detectado_tacto:
                         pasamanos['aciertos'] += 1
 
-    svm_metricas = _resumen_clasificador(reales, pred_svm)
-    regla_metricas = _resumen_clasificador(reales, pred_regla)
-    regla_siempre_erguida = sum(t == 'erguida' for t in reales)
+    svm_metricas = _resumen_clasificador(reales, pred_svm, clases)
+    regla_metricas = _resumen_clasificador(reales, pred_regla, clases)
+    referencia = agrupar_postura('erguida', esquema_postura)
+    regla_siempre_erguida = sum(t == referencia for t in reales)
     return {
-        'svm': svm_metricas, 'regla': regla_metricas,
+        'svm': svm_metricas, 'regla': regla_metricas, 'esquema_postura': esquema_postura,
         'baseline_erguida': (regla_siempre_erguida, len(reales)),
         'telefono': dict(telefono), 'pasamanos': dict(pasamanos),
         'nitidez': nitidez, 'conteo': dict(conteo),
@@ -258,10 +271,11 @@ def resumir_evidencias(etiquetas: list[dict], evidencias: dict[str, dict],
     }
 
 
-def _tabla_matriz(matriz) -> str:
-    lineas = ['| Etiqueta real | ' + ' | '.join(PREDICCIONES) + ' |',
-              '|---|' + '---:|' * len(PREDICCIONES)]
-    for i, clase in enumerate(CLASES):
+def _tabla_matriz(matriz, clases) -> str:
+    predicciones = clases + PREDICCIONES_EXTRA
+    lineas = ['| Etiqueta real | ' + ' | '.join(predicciones) + ' |',
+              '|---|' + '---:|' * len(predicciones)]
+    for i, clase in enumerate(clases):
         lineas.append('| ' + clase + ' | ' + ' | '.join(map(str, matriz[i])) + ' |')
     return '\n'.join(lineas)
 
@@ -269,8 +283,10 @@ def _tabla_matriz(matriz) -> str:
 def crear_informe(metricas: dict, salida: Path, videos_prueba: set[str], *, doble: bool):
     salida = Path(salida)
     salida.mkdir(parents=True, exist_ok=True)
-    _figura_matriz(metricas['svm']['matriz'], 'Clasificador HOG + LBP + SVM', salida / 'matriz_svm.png')
-    _figura_matriz(metricas['regla']['matriz'], 'Regla basada en la pose', salida / 'matriz_regla.png')
+    esquema = metricas.get('esquema_postura', 'detalle')
+    clases = ESQUEMAS_POSTURA[esquema]
+    _figura_matriz(metricas['svm']['matriz'], 'Clasificador HOG + LBP + SVM', salida / 'matriz_svm.png', clases)
+    _figura_matriz(metricas['regla']['matriz'], 'Regla basada en la pose', salida / 'matriz_regla.png', clases)
     _figura_nitidez(metricas['nitidez'], salida / 'histograma_nitidez.png')
     texto = ['# Evaluación del módulo Imagen — integrante C', '',
              '**Datos:** solo videos originales separados para prueba (sin reutilizar entrenamiento).',
@@ -282,18 +298,28 @@ def crear_informe(metricas: dict, salida: Path, videos_prueba: set[str], *, dobl
         m = metricas[clave]
         texto += [f'### {nombre}', f'Aciertos: {_entero_ratio(m["aciertos"], m["n"])}.',
                   f'F1 macro: {m["f1_macro"]:.3f}.' if m['f1_macro'] is not None else 'F1 macro: no evaluable.',
-                  '', _tabla_matriz(m['matriz']), '',
-                  '| Clase | Recall |', '|---|---|']
-        texto += [f'| {c} | {_entero_ratio(r["correctos"], r["total"])} |'
-                  for c, r in m['recall'].items()]
+                  '', _tabla_matriz(m['matriz'], clases), '',
+                  '| Clase | Precisión | Recall | F1 |', '|---|---|---|---|']
+        for clase, recall in m['recall'].items():
+            aciertos, reales = recall['correctos'], recall['total']
+            predichos = m['precision'][clase]['total']
+            f1_clase = f'{2 * aciertos / (reales + predichos):.3f}' if reales + predichos else 'no evaluable'
+            texto.append(f'| {clase} | {_entero_ratio(aciertos, predichos)} | '
+                         f'{_entero_ratio(aciertos, reales)} | {f1_clase} |')
         texto += ['', f'![Matriz de confusión]({figura})', '']
     bas = metricas['baseline_erguida']
     t = metricas['telefono']; p = metricas['pasamanos']; c = metricas['conteo']
+    vp, predichos, positivos = (t.get(clave, 0) for clave in ('vp', 'predichos', 'positivos'))
+    f1_celular = f'{2 * vp / (predichos + positivos):.3f}' if predichos + positivos else 'no evaluable'
     filas_foto = c.get('fotogramas_csv', 0)
     filas_persona = c.get('personas_reales_filas', 0)
     fotos_con_conteo = c.get('fotogramas_con_conteo_personas', 0)
     faltantes = str(c.get('personas_sin_fila_detector', 0)) if fotos_con_conteo else 'no evaluable'
-    texto += [f'**Referencia trivial (siempre erguida):** {_entero_ratio(*bas)}.',
+    if esquema == 'agrupadas':
+        texto += [f'**Horizontal para revisión (regla de pose):** '
+                  f'{_entero_ratio(c.get("horizontales_marcadas", 0), c.get("horizontales_revision", 0))}. '
+                  'Estas referencias quedan fuera de las métricas del SVM de dos clases.', '']
+    texto += [f'**Referencia trivial (siempre {agrupar_postura("erguida", esquema)}):** {_entero_ratio(*bas)}.',
               '**Limitación de la regla:** no predice `agachada_o_sentada`.',
               'Las columnas `no_detectada`, `no_evaluable` y `no_disponible` conservan errores en lugar de ocultarlos.',
               f'**Etiquetas no_se_ve excluidas:** {c.get("no_se_ve_excluida", 0)}.',
@@ -312,8 +338,10 @@ def crear_informe(metricas: dict, salida: Path, videos_prueba: set[str], *, dobl
               f'| Conteo de celulares | {c.get("fotogramas_con_conteo_celulares", 0)} de {filas_foto} fotogramas |',
               '', f'Fotogramas del CSV sin correspondencia temporal: {c.get("fotogramas_sin_coincidencia_tiempo", 0)}.',
               '', '## 2. Celular en mano', '',
-              f'Precisión: {_entero_ratio(t.get("vp", 0), t.get("predichos", 0))}.',
-              f'Recall: {_entero_ratio(t.get("vp", 0), t.get("positivos", 0))}.',
+              f'Precisión: {_entero_ratio(vp, predichos)}.',
+              f'Recall: {_entero_ratio(vp, positivos)}.',
+              f'F1: {f1_celular}.',
+              f'Verdaderos positivos: {vp}. Falsos positivos: {predichos - vp}. Falsos negativos: {positivos - vp}.',
               f'Filas con etiqueta de objeto: {t.get("total", 0)}.',
               '', '## 3. Contacto con pasamanos', '',
               f'Exactitud: {_entero_ratio(p.get("aciertos", 0), p.get("total", 0))}.',
@@ -359,7 +387,8 @@ def ejecutar_evaluacion(*, etiquetas: Path, clips: Path, clips_prueba: Path,
                         camara: str | None, modelo: Path, intervalo: float,
                         salida: Path, copiar_informe: bool,
                         analizar_clip=None, mapa_camaras: Path | None = None,
-                        carpeta_calibraciones: Path = Path('configs/escena')) -> Path:
+                        carpeta_calibraciones: Path = Path('configs/escena'),
+                        esquema_postura: str | None = None) -> Path:
     if intervalo <= 0:
         raise ValueError('--intervalo debe ser positivo')
     test_file = Path(clips_prueba)
@@ -378,8 +407,10 @@ def ejecutar_evaluacion(*, etiquetas: Path, clips: Path, clips_prueba: Path,
     if modelo_cargado is None:
         raise FileNotFoundError(f'Falta el modelo entrenado: {modelo_path}')
     registro = modelo_path.with_suffix('.json')
+    esquema_modelo = 'detalle'
     if registro.exists():
         config = json.loads(registro.read_text(encoding='utf-8'))
+        esquema_modelo = config.get('esquema_postura', 'detalle')
         if config.get('variante', 'original') != 'original':
             raise ValueError('El modelo fue entrenado con variante restaurada; '
                              'la integración actual de evidencia_de_clip usa variante original. '
@@ -390,6 +421,9 @@ def ejecutar_evaluacion(*, etiquetas: Path, clips: Path, clips_prueba: Path,
         grupos = config.get('grupo_por_video', {})
         if {grupos.get(v, v) for v in usados} & {grupos.get(v, v) for v in test_videos}:
             raise ValueError('Fuga de datos: una copia de la misma grabación aparece en entrenamiento y prueba')
+    esquema = esquema_postura or esquema_modelo
+    if esquema not in ESQUEMAS_POSTURA or (esquema_modelo == 'agrupadas' and esquema != esquema_modelo):
+        raise ValueError('El esquema de evaluación es incompatible con el modelo')
     if analizar_clip is None:
         # No importar en cabecera: al ejecutarse carga YOLO real.
         from app.modulo_imagen.evidencia import evidencia_de_clip
@@ -437,7 +471,8 @@ def ejecutar_evaluacion(*, etiquetas: Path, clips: Path, clips_prueba: Path,
         doble = doble or any(f.get('deteccion_restaurada') is not None
                              for f in resultado.get('fotogramas', []))
     clips_calibrados = frozenset(c for c in clips_ids if calibraciones.get(asignaciones.get(c)) is not None)
-    metricas = resumir_evidencias(filas, evidencia, tiempos, clips_calibrados=clips_calibrados)
+    metricas = resumir_evidencias(filas, evidencia, tiempos, clips_calibrados=clips_calibrados,
+                                  esquema_postura=esquema)
     if sum(map(int, metricas['svm']['matriz'].flat)) != metricas['svm']['n']:
         raise AssertionError('La matriz SVM no coincide con el número de muestras')
     informe = crear_informe(metricas, salida, test_videos, doble=doble)
@@ -463,6 +498,7 @@ def main(argv=None):
     camaras.add_argument('--mapa-camaras', type=Path, help='JSON de clip_id a camara_id')
     parser.add_argument('--carpeta-calibraciones', type=Path, default=Path('configs/escena'))
     parser.add_argument('--modelo', type=Path, default=Path('runs/imagen/postura_svm.joblib'))
+    parser.add_argument('--esquema-postura', choices=ESQUEMAS_POSTURA)
     parser.add_argument('--intervalo', type=float, default=0.5)
     parser.add_argument('--salida', type=Path, default=Path('runs/imagen/evaluacion'))
     parser.add_argument('--copiar-informe', action='store_true')
@@ -473,7 +509,8 @@ def main(argv=None):
                                     modelo=args.modelo, intervalo=args.intervalo,
                                     salida=args.salida, copiar_informe=args.copiar_informe,
                                     mapa_camaras=args.mapa_camaras,
-                                    carpeta_calibraciones=args.carpeta_calibraciones)
+                                    carpeta_calibraciones=args.carpeta_calibraciones,
+                                    esquema_postura=args.esquema_postura)
     except (FileNotFoundError, ValueError, OSError) as exc:
         parser.exit(2, f'Error: {exc}\n')
     print(f'Informe generado: {salida}')

@@ -21,6 +21,13 @@ from sklearn.svm import SVC
 from .descriptores import recorte_persona, vector_hog_lbp
 
 CLASES = ('erguida', 'inclinada', 'agachada_o_sentada', 'horizontal')
+ESQUEMAS_POSTURA = {'detalle': CLASES, 'agrupadas': ('de_pie', 'agachada_o_sentada')}
+
+
+def agrupar_postura(postura, esquema):
+    if esquema == 'agrupadas' and postura in ('erguida', 'inclinada'):
+        return 'de_pie'
+    return postura
 
 
 def crear_pipeline(C: float = 1.0, gamma: str | float = 'scale') -> Pipeline:
@@ -32,7 +39,7 @@ def crear_pipeline(C: float = 1.0, gamma: str | float = 'scale') -> Pipeline:
 
 
 def entrenar(X: np.ndarray, y: np.ndarray, grupos: np.ndarray, *,
-             paso_validacion: int = 1) -> tuple[Pipeline, dict]:
+             paso_validacion: int = 1, clases=CLASES) -> tuple[Pipeline, dict]:
     """Entrena sin mezclar videos originales en validación cruzada.
 
     Sin dos videos distintos se ajusta, pero se indica que NO hubo validación.
@@ -50,13 +57,13 @@ def entrenar(X: np.ndarray, y: np.ndarray, grupos: np.ndarray, *,
         raise ValueError('X contiene valores NaN o infinitos')
     if len(set(y)) < 2:
         raise ValueError('Se requieren al menos dos clases de postura para entrenar')
-    if any(clase not in CLASES for clase in y):
-        raise ValueError('Hay clases de postura fuera de CLASES')
+    if any(clase not in clases for clase in y):
+        raise ValueError('Hay clases de postura fuera del esquema elegido')
 
     n_grupos = len(set(grupos))
     registro = {
         'n_filas': int(len(y)), 'n_grupos': n_grupos,
-        'clases': {c: int((y == c).sum()) for c in CLASES},
+        'clases': {c: int((y == c).sum()) for c in clases},
         'mejores_parametros': None,
         'f1_macro_cv': None,
         'validacion_cruzada_agrupada': False,

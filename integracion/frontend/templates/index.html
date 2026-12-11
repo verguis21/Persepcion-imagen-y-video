@@ -15,7 +15,7 @@
   .wrap { max-width:1280px; margin:0 auto; }
   h1 { font-size:20px; font-weight:650; margin-bottom:4px; }
   .sub { color:var(--muted); font-size:13px; margin-bottom:20px; }
-  .tabs { display:flex; gap:6px; margin-bottom:16px; border-bottom:1px solid var(--line); }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px; border-bottom:1px solid var(--line); }
   .tab { padding:9px 18px; cursor:pointer; font-size:14px; color:var(--muted);
          border-bottom:2px solid transparent; user-select:none; }
   .tab:hover { color:var(--text); }
@@ -198,19 +198,23 @@
   </div>
 
   <div class="tabs" style="margin-top:14px">
-    <div class="tab on" data-p="cam">{% if modules.get('imagen') %}Imagen y video en vivo{% else %}Cámara en vivo{% endif %}</div>
+    {% if modules.get('imagen') %}<div class="tab on" data-p="expo">Exposición</div>{% endif %}
+    <div class="tab{% if not modules.get('imagen') %} on{% endif %}" data-p="cam">Video en vivo</div>
     {% if modules.get('audio') %}<div class="tab" data-p="audio" id="tab-audio">🎙 Audio<span class="tab-badge" id="apl-tab-badge"></span></div>{% endif %}
-    {% if modules.get('imagen') %}<div class="tab" data-p="imagen">🖼 Imagen</div>{% endif %}
+    {% if modules.get('imagen') %}<div class="tab" data-p="imagen">Imagen técnica</div>{% endif %}
     <div class="tab" data-p="info">Clases y requisitos</div>
   </div>
 
-  <!-- CAMARA -->
-  <div class="panel on" id="p-cam">
-    {% if modules.get('imagen') %}
+  {% if modules.get('imagen') %}
+  <div class="panel on" id="p-expo">
     <link rel="stylesheet" href="{{ url_for('imagen_ui.static', filename='revision.css') }}">
     {% include 'imagen/revision.html' %}
     <script src="{{ url_for('imagen_ui.static', filename='revision.js') }}" defer></script>
-    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- CAMARA -->
+  <div class="panel{% if not modules.get('imagen') %} on{% endif %}" id="p-cam">
     <div class="grid">
       <div>
         <div class="camctl">
@@ -295,13 +299,12 @@
             </div>
         </div>
         <div class="card" style="margin-top:16px">
-          <h2>Cómo usar esta prueba</h2>
+          <h2>Cómo usar la cámara</h2>
           <div style="font-size:12.5px;color:var(--muted);line-height:1.7">
             Coloca la cámara fija mirando una escalera y pide a alguien que la recorra.
             <br><br>
             La imagen de la izquierda es la que ve el navegador; el modelo corre
-            en el servidor. El sistema trabaja solo con vídeo en vivo: no se
-            suben vídeos.
+            en el servidor. {% if modules.get('imagen') %}Para revisar un archivo o consultar un clip capturado, abre Exposición.{% endif %}
           </div>
         </div>
       </div>
