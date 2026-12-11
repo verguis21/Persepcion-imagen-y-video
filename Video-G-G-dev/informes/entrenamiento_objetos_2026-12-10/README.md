@@ -21,4 +21,16 @@ La precisión queda indefinida cuando el candidato no produce detecciones por en
 
 - Historial de [mochila](epocas_mochila.csv) y [botella y celular](epocas_manos.csv).
 - [Configuración, métricas de reserva y SHA-256 de los pesos](resumen.json).
-- [Evaluador de cajas](../../scripts/imagen_medir_objetos.py). Los pesos, videos y etiquetas originales se conservan en el equipo de trabajo, en `datos_nuevos_c/lote_2026-12-10/`.
+- [Evaluador de cajas](../../scripts/imagen_medir_objetos.py).
+
+## Etiquetas y reconstrucción local
+
+El repositorio incluye las [referencias de mochila](etiquetas/referencias_mochila.json), las [referencias de manos](etiquetas/referencias_manos.csv) y el [índice de fotogramas](etiquetas/indice.json). Las coordenadas de las cajas están en píxeles `x1, y1, x2, y2` del cuadro de origen. Una referencia vacía corresponde a un control revisado para la clase o el recorte indicado. El índice identifica cada MP4 por SHA-256 y registra el número de cuadro desde cero, el segundo y la partición. Los pesos y los MP4 se conservan en el equipo de trabajo, en `datos_nuevos_c/lote_2026-12-10/`.
+
+Desde `Video-G-G-dev`, ejecuta el siguiente comando con el entorno de Imagen activo. La salida se crea como carpeta nueva y los MP4 pueden conservar su nombre original.
+
+```powershell
+python scripts/imagen_reconstruir_objetos.py datos_nuevos_c/lote_2026-12-10/originales runs/imagen/lote_objetos_reconstruido --particion todas
+```
+
+La salida contiene las carpetas `dataset_mochila` y `dataset_manos`, con `images` y `labels` por partición. Los IDs YOLO son `0` para mochila en su conjunto y `0` para botella y `1` para celular en el conjunto de manos. Para reconstruir únicamente la reserva, usa `--particion test`.

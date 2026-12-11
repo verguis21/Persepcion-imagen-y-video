@@ -1,0 +1,239 @@
+{
+  "V14_1": {
+    "particion": "train",
+    "clase": "mochila",
+    "cajas": [
+      [
+        704,
+        297,
+        778,
+        411
+      ]
+    ]
+  },
+  "V14_2": {
+    "particion": "train",
+    "clase": "mochila",
+    "cajas": [
+      [
+        731,
+        152,
+        806,
+        227
+      ]
+    ]
+  },
+  "V14_3": {
+    "particion": "train",
+    "clase": "mochila",
+    "cajas": [
+      [
+        651,
+        57,
+        711,
+        140
+      ]
+    ]
+  },
+  "V01_1": {
+    "particion": "train",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V01_2": {
+    "particion": "train",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V01_3": {
+    "particion": "train",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V04_1": {
+    "particion": "train",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V04_2": {
+    "particion": "train",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V04_3": {
+    "particion": "train",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V09_1": {
+    "particion": "train",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V09_2": {
+    "particion": "train",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V09_3": {
+    "particion": "train",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V16_1": {
+    "particion": "val",
+    "clase": "mochila",
+    "cajas": [
+      [
+        653,
+        169,
+        719,
+        270
+      ]
+    ]
+  },
+  "V16_2": {
+    "particion": "val",
+    "clase": "mochila",
+    "cajas": [
+      [
+        693,
+        0,
+        757,
+        68
+      ]
+    ]
+  },
+  "V03_1": {
+    "particion": "val",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V03_2": {
+    "particion": "val",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V03_3": {
+    "particion": "val",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V15_1": {
+    "particion": "test",
+    "clase": "mochila",
+    "cajas": [
+      [
+        717,
+        22,
+        776,
+        113
+      ]
+    ]
+  },
+  "V15_2": {
+    "particion": "test",
+    "clase": "mochila",
+    "cajas": [
+      [
+        716,
+        172,
+        776,
+        279
+      ]
+    ]
+  },
+  "V15_3": {
+    "particion": "test",
+    "clase": "mochila",
+    "cajas": [
+      [
+        703,
+        336,
+        823,
+        476
+      ]
+    ]
+  },
+  "V19_1": {
+    "particion": "test",
+    "clase": "mochila",
+    "cajas": [
+      [
+        391,
+        310,
+        489,
+        447
+      ]
+    ]
+  },
+  "V19_2": {
+    "particion": "test",
+    "clase": "mochila",
+    "cajas": [
+      [
+        354,
+        350,
+        435,
+        464
+      ]
+    ]
+  },
+  "V19_3": {
+    "particion": "test",
+    "clase": "mochila",
+    "cajas": [
+      [
+        397,
+        339,
+        469,
+        439
+      ]
+    ]
+  },
+  "V02_1": {
+    "particion": "test",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V02_2": {
+    "particion": "test",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V02_3": {
+    "particion": "test",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V08_1": {
+    "particion": "test",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V08_2": {
+    "particion": "test",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V08_3": {
+    "particion": "test",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V13_1": {
+    "particion": "test",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V13_2": {
+    "particion": "test",
+    "clase": "mochila",
+    "cajas": []
+  },
+  "V13_3": {
+    "particion": "test",
+    "clase": "mochila",
+    "cajas": []
+  }
+}

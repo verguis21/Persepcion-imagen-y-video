@@ -1,0 +1,466 @@
+{
+  "videos": {
+    "V01": {
+      "sha256": "c222cd30b3a240255789bd68a19cea4305ab9f51467dec33741da75c7aff217a",
+      "particion": "desarrollo",
+      "fotogramas": {
+        "V01_1": {
+          "indice": 60,
+          "segundo": 2.0051
+        },
+        "V01_2": {
+          "indice": 150,
+          "segundo": 5.0128
+        },
+        "V01_3": {
+          "indice": 239,
+          "segundo": 7.9871
+        }
+      }
+    },
+    "V02": {
+      "sha256": "7c112419c776935b4d6f7adfa036539bd8c25b14ce12b15e320f000c6ce95a77",
+      "particion": "reserva",
+      "fotogramas": {
+        "V02_1": {
+          "indice": 61,
+          "segundo": 2.0385
+        },
+        "V02_2": {
+          "indice": 152,
+          "segundo": 5.0794
+        },
+        "V02_3": {
+          "indice": 244,
+          "segundo": 8.1538
+        }
+      }
+    },
+    "V03": {
+      "sha256": "c946640e9a9da9851b2f1ec5b1a4f17aa67bc117d8af44486034b961040df7ff",
+      "particion": "desarrollo",
+      "fotogramas": {
+        "V03_1": {
+          "indice": 60,
+          "segundo": 2.0051
+        },
+        "V03_2": {
+          "indice": 151,
+          "segundo": 5.0462
+        },
+        "V03_3": {
+          "indice": 242,
+          "segundo": 8.0872
+        }
+      }
+    },
+    "V04": {
+      "sha256": "bce98af370db1ed8c243eef7091b169e314a3e02c872177fbd95e11e6618a951",
+      "particion": "desarrollo",
+      "fotogramas": {
+        "V04_1": {
+          "indice": 59,
+          "segundo": 1.9716
+        },
+        "V04_2": {
+          "indice": 148,
+          "segundo": 4.9457
+        },
+        "V04_3": {
+          "indice": 237,
+          "segundo": 7.9198
+        }
+      }
+    },
+    "V05": {
+      "sha256": "ba1fb501f20efcc4f095c3aff97463251b0ca424119c371f62317774a7d77ab8",
+      "particion": "desarrollo",
+      "fotogramas": {
+        "V05_1": {
+          "indice": 41,
+          "segundo": 1.3727
+        },
+        "V05_2": {
+          "indice": 104,
+          "segundo": 3.482
+        },
+        "V05_3": {
+          "indice": 166,
+          "segundo": 5.5578
+        }
+      }
+    },
+    "V06": {
+      "sha256": "4e1ecf170d99fe5d7dca73f00a72067d09b06a1b01a811774667ac62a28cebfa",
+      "particion": "fragmento",
+      "fotogramas": {
+        "V06_1": {
+          "indice": 2,
+          "segundo": 0.0668
+        },
+        "V06_2": {
+          "indice": 6,
+          "segundo": 0.2005
+        },
+        "V06_3": {
+          "indice": 10,
+          "segundo": 0.3341
+        }
+      }
+    },
+    "V07": {
+      "sha256": "33d01d848c9d679b6c9f7be23d2ba5e28bbd295c0f6ad067ab9fb993009f46d0",
+      "particion": "fragmento",
+      "fotogramas": {
+        "V07_1": {
+          "indice": 21,
+          "segundo": 0.7019
+        },
+        "V07_2": {
+          "indice": 53,
+          "segundo": 1.7714
+        },
+        "V07_3": {
+          "indice": 85,
+          "segundo": 2.8409
+        }
+      }
+    },
+    "V08": {
+      "sha256": "18bd13a26f3b6775fb12d32b1455731152665db5f7c5f73e50ca80c93af7d009",
+      "particion": "reserva",
+      "fotogramas": {
+        "V08_1": {
+          "indice": 63,
+          "segundo": 2.1053
+        },
+        "V08_2": {
+          "indice": 156,
+          "segundo": 5.2132
+        },
+        "V08_3": {
+          "indice": 250,
+          "segundo": 8.3544
+        }
+      }
+    },
+    "V09": {
+      "sha256": "27499aaf1d9c2a18a881af108051ef064455903daa806755d24c4b284fba72b8",
+      "particion": "desarrollo",
+      "fotogramas": {
+        "V09_1": {
+          "indice": 61,
+          "segundo": 2.0385
+        },
+        "V09_2": {
+          "indice": 154,
+          "segundo": 5.1463
+        },
+        "V09_3": {
+          "indice": 246,
+          "segundo": 8.2207
+        }
+      }
+    },
+    "V10": {
+      "sha256": "a2f599737f2c034280c22fdaa13b316c95c98d506297e344513d9b163de31ab7",
+      "particion": "desarrollo",
+      "fotogramas": {
+        "V10_1": {
+          "indice": 61,
+          "segundo": 2.0386
+        },
+        "V10_2": {
+          "indice": 154,
+          "segundo": 5.1466
+        },
+        "V10_3": {
+          "indice": 246,
+          "segundo": 8.2212
+        }
+      }
+    },
+    "V11": {
+      "sha256": "8b3311333002ef5e2a8c581aa608b6833091819ad24aba0617b1a75bf1231aa1",
+      "particion": "desarrollo",
+      "fotogramas": {
+        "V11_1": {
+          "indice": 62,
+          "segundo": 2.0718
+        },
+        "V11_2": {
+          "indice": 155,
+          "segundo": 5.1796
+        },
+        "V11_3": {
+          "indice": 248,
+          "segundo": 8.2873
+        }
+      }
+    },
+    "V12": {
+      "sha256": "b1ba7943069de5c5526598d6509f751f06a9e62e2122206ab67fa80f18012d3d",
+      "particion": "desarrollo",
+      "fotogramas": {
+        "V12_1": {
+          "indice": 61,
+          "segundo": 2.0384
+        },
+        "V12_2": {
+          "indice": 152,
+          "segundo": 5.0793
+        },
+        "V12_3": {
+          "indice": 244,
+          "segundo": 8.1537
+        }
+      }
+    },
+    "V13": {
+      "sha256": "c2ce1b6ce05d77285febd46fbee45de17e87ec4998442c2b6aef9a17b875ccb2",
+      "particion": "reserva",
+      "fotogramas": {
+        "V13_1": {
+          "indice": 60,
+          "segundo": 2.0051
+        },
+        "V13_2": {
+          "indice": 150,
+          "segundo": 5.0127
+        },
+        "V13_3": {
+          "indice": 241,
+          "segundo": 8.0537
+        }
+      }
+    },
+    "V14": {
+      "sha256": "50b23fe316bb0b00f5a8cef6f006743e410e39eb8082d0a89745cb3097a0d1de",
+      "particion": "desarrollo",
+      "fotogramas": {
+        "V14_1": {
+          "indice": 62,
+          "segundo": 2.073
+        },
+        "V14_2": {
+          "indice": 154,
+          "segundo": 5.149
+        },
+        "V14_3": {
+          "indice": 247,
+          "segundo": 8.2585
+        }
+      }
+    },
+    "V15": {
+      "sha256": "dac73684422955efd0444c1dfa3b8329be56ba4da802c148054ed2cbf5919913",
+      "particion": "reserva",
+      "fotogramas": {
+        "V15_1": {
+          "indice": 60,
+          "segundo": 2.0051
+        },
+        "V15_2": {
+          "indice": 151,
+          "segundo": 5.0462
+        },
+        "V15_3": {
+          "indice": 242,
+          "segundo": 8.0873
+        }
+      }
+    },
+    "V16": {
+      "sha256": "0a787d026a64e61c2e032f81673635c2b89197b0fb7c0f51c6ccca190ab3ce82",
+      "particion": "desarrollo",
+      "fotogramas": {
+        "V16_1": {
+          "indice": 63,
+          "segundo": 2.1053
+        },
+        "V16_2": {
+          "indice": 158,
+          "segundo": 5.2799
+        },
+        "V16_3": {
+          "indice": 254,
+          "segundo": 8.4879
+        }
+      }
+    },
+    "V17": {
+      "sha256": "1178ca90da1f7ec76a318ecc76af1eacbe425f22b7cb793f73117edf7deb245d",
+      "particion": "desarrollo",
+      "fotogramas": {
+        "V17_1": {
+          "indice": 61,
+          "segundo": 2.0385
+        },
+        "V17_2": {
+          "indice": 152,
+          "segundo": 5.0796
+        },
+        "V17_3": {
+          "indice": 243,
+          "segundo": 8.1207
+        }
+      }
+    },
+    "V18": {
+      "sha256": "de062c2670f1ea1e1dacfd18c1c24b13937d9c6ff6e9cf538df6c845ce2727aa",
+      "particion": "fragmento",
+      "fotogramas": {
+        "V18_1": {
+          "indice": 7,
+          "segundo": 0.2338
+        },
+        "V18_2": {
+          "indice": 18,
+          "segundo": 0.6012
+        },
+        "V18_3": {
+          "indice": 28,
+          "segundo": 0.9352
+        }
+      }
+    },
+    "V19": {
+      "sha256": "bba526ef837739e6a384ce9555c1282e7d2a4e1b890d71b1fe876bc366f223a5",
+      "particion": "reserva",
+      "fotogramas": {
+        "V19_1": {
+          "indice": 62,
+          "segundo": 2.0719
+        },
+        "V19_2": {
+          "indice": 154,
+          "segundo": 5.1464
+        },
+        "V19_3": {
+          "indice": 246,
+          "segundo": 8.2209
+        }
+      }
+    }
+  },
+  "centros_mano": {
+    "V04_1": {
+      "der": [
+        460,
+        402
+      ]
+    },
+    "V04_2": {
+      "izq": [
+        411,
+        471
+      ]
+    },
+    "V04_3": {
+      "der": [
+        362,
+        451
+      ]
+    },
+    "V10_2": {
+      "izq": [
+        701,
+        321
+      ]
+    },
+    "V11_2": {
+      "der": [
+        430,
+        361
+      ]
+    },
+    "V11_3": {
+      "der": [
+        369,
+        455
+      ]
+    },
+    "V01_1": {
+      "der": [
+        825,
+        162
+      ]
+    },
+    "V14_1": {
+      "der": [
+        875,
+        271
+      ]
+    },
+    "V16_1": {
+      "izq": [
+        590,
+        178
+      ]
+    },
+    "V05_2": {
+      "der": [
+        318,
+        402
+      ],
+      "izq": [
+        413,
+        406
+      ]
+    },
+    "V12_2": {
+      "izq": [
+        721,
+        31
+      ]
+    },
+    "V02_1": {
+      "der": [
+        812,
+        137
+      ]
+    },
+    "V02_2": {
+      "der": [
+        772,
+        332
+      ]
+    },
+    "V08_3": {
+      "der": [
+        749,
+        340
+      ]
+    },
+    "V13_2": {
+      "der": [
+        370,
+        445
+      ]
+    },
+    "V13_3": {
+      "izq": [
+        403,
+        370
+      ]
+    },
+    "V15_2": {
+      "izq": [
+        831,
+        177
+      ]
+    },
+    "V15_3": {
+      "izq": [
+        957,
+        381
+      ]
+    },
+    "V19_3": {
+      "der": [
+        409,
+        358
+      ]
+    }
+  }
+}
