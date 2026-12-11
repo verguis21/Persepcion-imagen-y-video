@@ -11,11 +11,11 @@
 <body>
   <header class="barra">
     <div class="brand"><span class="marca">◈</span><span><strong>Prevención en escaleras</strong><small>UPAO · Laboratorio de Imagen</small></span></div>
-    <div class="estado"><span class="punto"></span> Imagen · servidor local 5051</div>
+    <div class="estado"><span class="punto"></span> Imagen · análisis local</div>
   </header>
   <main>
     <div class="intro">
-      <div><h1>Revisión de fotogramas</h1><p class="descripcion">Analiza una foto o un clip de hasta 10,5 segundos y revisa los momentos que señala Imagen.</p></div>
+      <div><h1>Revisión de fotogramas</h1><p class="descripcion">Analiza una foto o un clip de hasta 10,5 segundos. Recorre las etapas de Imagen para cada instante.</p></div>
     </div>
     <section class="panel inputs">
       <form id="formulario">
@@ -27,21 +27,12 @@
         <select id="intervalo" name="intervalo"><option value="0.2">0,2 s</option><option value="0.5" selected>0,5 s</option><option value="1.0">1,0 s</option></select>
         <button type="submit" id="analizar">Analizar con Imagen <span>↗</span></button>
       </form>
-      <div class="linea-ayuda"><span id="estado">Esperando archivo.</span><span>Se procesan archivos locales en tu servidor; no se envían a Video.</span></div>
+      <div class="linea-ayuda"><span id="estado">Esperando archivo.</span><span>Entrada directa a Imagen desde un archivo local.</span></div>
     </section>
     <section class="panel estado-global" aria-live="polite">
       <div><p class="supra">ESTADO DE LA EVIDENCIA</p><h2 id="titulo-estado">Esperando un análisis</h2><p id="explicacion-estado">Selecciona una foto o un clip para ver las señales observadas realmente.</p></div>
       <div id="estado-circulo" class="estado-circulo neutral">SIN ANALIZAR</div>
     </section>
-    <section class="metricas" id="metricas">
-      <div class="panel metrica"><small>Fotogramas analizados</small><b id="total">—</b></div>
-      <div class="panel metrica"><small>Fotogramas para revisión</small><b id="alertas">—</b></div>
-      <div class="panel metrica"><small>Rescates mediante ROI</small><b id="rescatados">—</b></div>
-      <div class="panel metrica"><small>Tiempo de análisis</small><b id="tiempo">—</b></div>
-      <div class="panel metrica"><small>Celulares / otros objetos (detecciones)</small><b id="objetos">—</b></div>
-      <div class="panel metrica"><small>Fotogramas con calidad limitada</small><b id="calidad-contador">—</b></div>
-    </section>
-    <p id="meta-clip" class="dato-nota">Los conteos son observaciones por fotograma; no equivalen a personas únicas.</p>
     <section class="panel muestras-panel" id="seleccion-panel" hidden aria-labelledby="titulo-secuencia">
       <div class="encabezado">
         <h2 id="titulo-secuencia">Carrusel de fotogramas</h2>
@@ -60,44 +51,80 @@
       <div id="muestras" class="muestras" role="group" aria-label="Fotogramas del clip" tabindex="0"></div>
       <details class="clip-original"><summary>Ver el clip completo</summary><video controls playsinline id="visor-video" aria-label="Clip original"></video></details>
     </section>
-    <div id="selector-vista" class="filtros vistas-comparacion" aria-label="Vista de comparación">
-      <button type="button" data-vista="deteccion" class="activo" aria-pressed="true" disabled>Detección y postura</button>
-      <button type="button" data-vista="mejorada" aria-pressed="false" disabled>Mejora de calidad</button>
-      <button type="button" data-vista="contornos" aria-pressed="false" disabled>Mapa de contornos</button>
-    </div>
-    <div class="columnas">
-      <section class="panel">
-        <div class="encabezado"><h2>Fotograma original</h2></div>
-        <div class="visor"><img id="original" alt="Fotograma original" hidden><div class="vacio" id="vacio-original">Selecciona un archivo para comenzar.</div></div>
-      </section>
-      <section class="panel">
-        <div class="encabezado"><h2 id="titulo-comparacion">Detección y postura</h2></div>
-        <div class="visor"><img id="anotada" alt="Fotograma con detecciones y postura" hidden><div class="vacio" id="vacio-anotada">Elige una foto o un clip para ver su análisis.</div></div>
-        <p class="dato-nota" id="estado-procesamiento" aria-live="polite"></p>
-      </section>
-    </div>
-    <section class="columnas inferior">
-      <div class="panel detalles">
-        <div class="encabezado"><h2>Evidencias del fotograma</h2><span id="instante" class="etiqueta">—</span></div>
-        <div id="estado-frame" class="estado-frame">Sin fotograma seleccionado</div>
-        <div id="resumen">Todavía no hay observaciones para mostrar.</div>
-        <p id="falsos-positivos" class="dato-nota" hidden></p>
-        <h3>Señales visuales explicadas</h3><div id="senales" class="senales"><p class="descripcion">Todavía no hay resultados.</p></div>
-        <h3>Diagnóstico de calidad y correcciones</h3><div class="comparacion-metricas" id="detalle-calidad">Esperando datos.</div>
-        <h3>Personas y objetos</h3><div id="lista-objetos" class="chips">-</div>
-        <h3>Entorno</h3><p id="detalle-escena" class="dato-nota">Esperando datos.</p>
-        <h3>Postura por persona</h3><div id="detalle-posturas" class="lista-datos">Esperando datos.</div>
-        <h3>Advertencias técnicas</h3><ul id="advertencias"><li>El resultado de una pose aislada no confirma una caída.</li></ul>
+    <section class="flujo-imagen" aria-label="Recorrido del fotograma">
+      <div id="selector-vista" class="filtros vistas-comparacion" role="group" aria-label="Etapas de Imagen">
+        <button type="button" data-etapa="optica" class="activo" aria-pressed="true" disabled>Calidad óptica</button>
+        <button type="button" data-etapa="mejora" aria-pressed="false" disabled>Mejora de imagen</button>
+        <button type="button" data-etapa="deteccion" aria-pressed="false" disabled>Personas y objetos</button>
+        <button type="button" data-etapa="entorno" aria-pressed="false" disabled>Entorno</button>
+        <button type="button" data-etapa="postura" aria-pressed="false" disabled>Postura</button>
       </div>
-      <div class="panel detalles">
-        <div class="encabezado"><h2>Datos y mediciones</h2><span class="etiqueta">JSON REAL</span></div>
-        <p class="dato-nota">Los tiempos reflejan la ejecución del modelo, no la velocidad de reproducción.</p>
-        <div id="detalle-tiempo" class="lista-datos">Esperando análisis.</div>
-        <div class="acciones"><button id="descargar-json" disabled>Descargar JSON</button><button id="descargar-frame" disabled>Guardar fotograma anotado</button></div>
-        <details><summary>Ver JSON del fotograma seleccionado</summary><pre id="json-dato">{}</pre></details>
+      <div class="area-revision">
+        <div class="columnas imagenes-revision">
+          <section class="panel">
+            <div class="encabezado"><h2>Fotograma original</h2></div>
+            <div class="visor"><img id="original" alt="Fotograma original" hidden><div class="vacio" id="vacio-original">Selecciona un archivo para comenzar.</div></div>
+          </section>
+          <section class="panel" id="panel-comparacion" hidden>
+            <div class="encabezado"><h2 id="titulo-comparacion"></h2></div>
+            <div class="visor"><img id="anotada" alt="" hidden><div class="vacio" id="vacio-anotada">Vista no disponible para este fotograma.</div></div>
+            <p class="dato-nota" id="estado-procesamiento"></p>
+          </section>
+        </div>
+        <div class="panel detalles" id="etapa-detalle">
+          <div class="encabezado"><h2 id="titulo-etapa">Calidad del original</h2><span id="instante" class="etiqueta">—</span></div>
+          <section data-panel-etapa="optica">
+            <p class="dato-nota">Brillo, contraste y detalle antes de aplicar correcciones.</p>
+            <div class="lista-datos" id="calidad-optica">Esperando datos.</div>
+          </section>
+          <section data-panel-etapa="mejora" hidden>
+            <div class="lista-datos" id="detalle-calidad">Esperando datos.</div>
+            <p class="dato-nota">El tratamiento se elige al analizar el archivo. El original queda disponible para comparar el mismo instante.</p>
+          </section>
+          <section data-panel-etapa="deteccion" hidden>
+            <p id="resumen">Esperando datos.</p>
+            <div id="lista-objetos" class="chips"></div>
+            <p id="falsos-positivos" class="dato-nota" hidden></p>
+          </section>
+          <section data-panel-etapa="entorno" hidden>
+            <div id="detalle-escena" class="lista-datos">Esperando datos.</div>
+            <p class="dato-nota">El mapa muestra bordes del encuadre. Para medir líneas de escalón se necesita una zona calibrada.</p>
+          </section>
+          <section data-panel-etapa="postura" hidden>
+            <div id="estado-frame" class="estado-frame"></div>
+            <div id="detalle-posturas" class="lista-datos"></div>
+            <div id="senales" class="senales"></div>
+          </section>
+        </div>
       </div>
     </section>
-    <footer>Laboratorio experimental de Imagen · Resultados locales reales · No detecta marcha anómala de forma fiable ni confirma accidentes. Video y Audio siguen separados hasta una integración acordada.</footer>
+    <details class="panel ampliacion">
+      <summary>Resumen del análisis</summary>
+    <section class="metricas" id="metricas">
+      <div class="panel metrica"><small>Fotogramas analizados</small><b id="total">—</b></div>
+      <div class="panel metrica"><small>Fotogramas para revisión</small><b id="alertas">—</b></div>
+      <div class="panel metrica"><small>Rescates mediante ROI</small><b id="rescatados">—</b></div>
+      <div class="panel metrica"><small>Tiempo de análisis</small><b id="tiempo">—</b></div>
+      <div class="panel metrica"><small>Celulares / otros objetos (detecciones)</small><b id="objetos">—</b></div>
+      <div class="panel metrica"><small>Fotogramas con calidad limitada</small><b id="calidad-contador">—</b></div>
+    </section>
+    <p id="meta-clip" class="dato-nota">Los conteos son observaciones por fotograma; no equivalen a personas únicas.</p>
+    </details>
+    <details class="panel ampliacion">
+      <summary>Técnicas, tiempos y datos del fotograma</summary>
+      <p class="dato-nota">Brillo y contraste: media y desviación del gris. Nitidez y detalle fino: Laplaciano y Fourier. Cajas y articulaciones: YOLO11, YOLO11-pose e IoU. Entorno: calibración, Canny y Hough. Clasificación: HOG, LBP, PCA, SVM y geometría de hombros y caderas.</p>
+      <div class="columnas inferior">
+        <div class="detalles">
+          <h3>Advertencias</h3><ul id="advertencias"><li>Una pose aislada no confirma una caída.</li></ul>
+          <h3>Tiempos de análisis</h3><div id="detalle-tiempo" class="lista-datos">Esperando análisis.</div>
+        </div>
+        <div class="detalles">
+          <div class="acciones"><button type="button" id="descargar-json" disabled>Descargar JSON</button><button type="button" id="descargar-frame" disabled>Guardar fotograma anotado</button></div>
+          <details><summary>Ver JSON del fotograma seleccionado</summary><pre id="json-dato">{}</pre></details>
+        </div>
+      </div>
+    </details>
+    <footer>Laboratorio local de Imagen · Los indicios requieren revisión humana.</footer>
   </main>
 </body>
 </html>

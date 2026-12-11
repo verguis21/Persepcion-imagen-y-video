@@ -18,6 +18,8 @@
   .tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px; border-bottom:1px solid var(--line); }
   .tab { padding:9px 18px; cursor:pointer; font-size:14px; color:var(--muted);
          border-bottom:2px solid transparent; user-select:none; }
+  .video-handoff { margin-bottom: 16px; }
+  .video-handoff p { color: var(--muted); font-size: 13px; }
   .tab:hover { color:var(--text); }
   .tab.on { color:var(--text); border-bottom-color:var(--accent); }
   .panel { display:none; }
@@ -198,7 +200,7 @@
   </div>
 
   <div class="tabs" style="margin-top:14px">
-    {% if modules.get('imagen') %}<div class="tab on" data-p="expo">Exposición</div>{% endif %}
+    {% if modules.get('imagen') %}<div class="tab on" data-p="expo">Imagen · Revisión de clips</div>{% endif %}
     <div class="tab{% if not modules.get('imagen') %} on{% endif %}" data-p="cam">Video en vivo</div>
     {% if modules.get('audio') %}<div class="tab" data-p="audio" id="tab-audio">🎙 Audio<span class="tab-badge" id="apl-tab-badge"></span></div>{% endif %}
     {% if modules.get('imagen') %}<div class="tab" data-p="imagen">Imagen técnica</div>{% endif %}
@@ -215,6 +217,14 @@
 
   <!-- CAMARA -->
   <div class="panel{% if not modules.get('imagen') %} on{% endif %}" id="p-cam">
+    {% if modules.get('imagen') %}
+    <section class="card video-handoff" aria-labelledby="video-handoff-title">
+      <h2 id="video-handoff-title">Video en vivo</h2>
+      <p>Video analiza la cámara y genera alertas. Si activas la captura automática, el paso a riesgo alto inicia una grabación de cuatro segundos. Puedes marcar un clip manualmente desde Imagen mientras la cámara sigue activa.</p>
+      <p id="video-clip-state" role="status" hidden></p>
+      <button type="button" class="ghost" id="bcam-revision">Ir a la revisión de clips</button>
+    </section>
+    {% endif %}
     <div class="grid">
       <div>
         <div class="camctl">
@@ -304,7 +314,7 @@
             Coloca la cámara fija mirando una escalera y pide a alguien que la recorra.
             <br><br>
             La imagen de la izquierda es la que ve el navegador; el modelo corre
-            en el servidor. {% if modules.get('imagen') %}Para revisar un archivo o consultar un clip capturado, abre Exposición.{% endif %}
+            en el servidor. {% if modules.get('imagen') %}Para abrir un archivo guardado o ver la captura, usa Imagen · Revisión de clips.{% endif %}
           </div>
         </div>
       </div>
@@ -374,6 +384,15 @@ const BGR = c => `rgb(${c[2]},${c[1]},${c[0]})`;
 // pestanas. La cámara sigue activa en «Audio» y «Clases» (vídeo y audio
 // pueden percibir a la vez); se detiene al entrar en «Imagen», que abre su
 // propia cámara. La cámara de Imagen se detiene al salir de su pestaña.
+$('#rev-open-camera')?.addEventListener('click', () => {
+  document.querySelector('.tab[data-p="cam"]').click();
+  ($('#bcam').disabled ? $('#bstop') : $('#bcam')).focus();
+});
+$('#bcam-revision')?.addEventListener('click', () => {
+  document.querySelector('.tab[data-p="expo"]').click();
+  ($('#rev-mark').disabled ? $('#rev-file') : $('#rev-mark')).focus();
+});
+
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
   document.querySelectorAll('.panel').forEach(x => x.classList.remove('on'));

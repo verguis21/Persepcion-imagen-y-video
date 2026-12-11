@@ -2,7 +2,11 @@
 
 ## Qué mostrar primero
 
-Abre el panel en **Imagen y video en vivo**. La primera vista contiene cuatro segundos reales de `Pasamano.mp4`, procesados con el módulo actualizado. Elige **2 s** y alterna entre **Gamma**, **CLAHE** y **Adaptativo**. A la izquierda permanece el original del mismo instante. Ambas columnas se miden antes de comprimir las vistas previas.
+Abre **Imagen · Revisión de clips** y elige el instante **2 s** del caso preanalizado. El selector de etapas mantiene ese instante. En **Calidad óptica** se lee el original. En **Mejora de imagen** se comparan los tratamientos. **Personas y objetos** muestra el resultado anotado del flujo adaptativo y las cajas globales del tratamiento elegido. **Entorno** distingue el mapa de contornos de las mediciones que requieren calibración. **Postura** muestra la clase estimada, la regla geométrica y las relaciones observables por persona. Si falta un resultado, la vista indica su disponibilidad.
+
+Para mostrar la entrega, abre **Video en vivo**, conecta la cámara y vuelve a **Imagen · Revisión de clips** con el botón del panel. En **Entrada del clip**, puedes marcar cuatro segundos o habilitar la captura ante riesgo alto. La entrada indica si el clip viene de Video o de un archivo local. Abre **Detalles técnicos y contrato JSON** para explicar la ruta REST y descargar la evidencia.
+
+En **Mejora de imagen**, alterna Gamma, CLAHE y Adaptativo. El original permanece visible. Las dos columnas se miden antes de comprimir las vistas previas.
 
 | Tratamiento en 2 s | Luminosidad media (gris de 0 a 255) | Cajas de persona de YOLO global |
 |---|---:|---:|
@@ -11,7 +15,7 @@ Abre el panel en **Imagen y video en vivo**. La primera vista contiene cuatro se
 | CLAHE | 124,12 | 2 |
 | Adaptativo | 121,22 | 2 |
 
-**Qué decir.** «Gamma aclaró la toma en 18,21 niveles. El modo adaptativo conservó este fotograma. YOLO devolvió dos cajas de persona con los tres tratamientos y con el original. Para saber si una caja es correcta hace falta la anotación humana». El botón de comparación descarga las medidas, las operaciones y las coordenadas por tratamiento. En el flujo adaptativo abre el detalle de pose para ver por separado las salidas de la regla y del SVM. El detalle técnico también muestra Fourier, desenfoque, restauración, objetos y geometría de escena.
+**Qué decir.** «Gamma aclaró la toma en 18,21 niveles. El modo adaptativo conservó este fotograma. YOLO devolvió dos cajas de persona con los tres tratamientos y con el original. Para saber si una caja es correcta hace falta la anotación humana». El botón de comparación descarga las medidas, las operaciones y las coordenadas por tratamiento. En Postura se muestran por separado las salidas de la regla y del SVM. En Detalles técnicos se identifican las técnicas y se conserva el JSON sin resumir.
 
 ## Cómo se conectan las partes
 
@@ -62,6 +66,6 @@ Para repetir el entrenamiento desde `Video-G-G-dev`, ejecutar `python -m scripts
 
 **Resultados y contratiempos.** En la muestra local de calidad hubo 3/23 mochilas y 0/3 botellas acertadas, sin aumento al aplicar los tratamientos. El especialista encontró los dos celulares anotados de una misma toma, junto a la escalera. En 80 imágenes externas de prueba, a 640 px y umbral 0,45, obtuvo 17 aciertos de 40 y 8 falsos positivos. La baja cobertura de posturas horizontales y objetos pequeños, los falsos positivos y la calibración por encuadre limitan el piloto. Las cifras corresponden a sus respectivas muestras.
 
-**Límite entre Video e Imagen.** Video v5 procesa la cámara y emite la señal temporal y el identificador del cuadro. En Exposición, la cámara del navegador graba los cuatro segundos posteriores al paso a señal alta si está habilitada la captura automática. También permite marcar manualmente o cargar un archivo. Imagen empieza al recibir el clip por REST y devuelve evidencia `imagen-evidencia-1.0` para un consumidor de Predicción. La recepción efectiva por el módulo de Predicción y la validación en una escalera con cámara física quedan pendientes. La demostración usa un servidor local.
+**Límite entre Video e Imagen.** Video v5 procesa la cámara y emite la señal temporal y el identificador del cuadro. En Imagen · Revisión de clips, la cámara del navegador graba los cuatro segundos posteriores al paso a señal alta si está habilitada la captura automática. También permite marcar manualmente o cargar un archivo. Imagen empieza al recibir el clip por REST y devuelve evidencia `imagen-evidencia-1.0` para un consumidor de Predicción. La recepción efectiva por el módulo de Predicción y la validación en una escalera con cámara física quedan pendientes. La demostración usa un servidor local.
 
 **Normativa peruana y evidencia.** La Ley 29733 y su Reglamento (D. S. 016-2024-JUS), así como la directiva peruana de videovigilancia cuando corresponda, son referencias para revisar finalidad, información a las personas, acceso y conservación. En el piloto se comprobó procesamiento local y borrado del archivo temporal del servidor tras el análisis. Esto documenta controles puntuales. Una instalación real debe validar sus avisos, autorización y política de conservación con la institución. [Reglamento oficial](https://www.gob.pe/institucion/anpd/normas-legales/6554453-16-2024-jus) · [Directiva de videovigilancia](https://www.gob.pe/institucion/minjus/noticias/77861-minjusdh-aprueba-directiva-para-el-tratamiento-de-datos-personales-mediante-sistemas-de-videovigilancia).
