@@ -27,4 +27,10 @@ El Blueprint para el piloto está en [`render.alertas.yaml`](../render.alertas.y
 - Salud: `/salud`
 - Variables: los tres secretos anteriores y `DATABASE_URL` con la conexión interna del Postgres del servicio. En local, sin `DATABASE_URL`, se guarda en SQLite bajo `.alertas-local/`.
 
-El piloto usa acceso compartido para revisión y conserva el JPEG en la base de datos. Para operación continua falta acceso individual, políticas de retención, envío automático desde la PC y notificaciones con el navegador cerrado. La app móvil y la asignación al guardia se integrarán después sobre el identificador de alerta existente.
+## Conectar la PC de la cámara
+
+En Windows, con el panel de Video ya preparado y el archivo local `.alertas-local/acceso_render.json`, ejecuta `./Iniciar_alertas_web.ps1`. Se puede indicar la instalación con `-PanelDir`, un entorno con `-Python`, y el nombre de la cámara y escalera con `-Camara` y `-Ubicacion`. Abre el panel local para activar Video en vivo o cargar un clip en Exposición.
+
+Las alertas altas nuevas de Video viajan con el fotograma guardado por el motor. En clips subidos, dos fotogramas consecutivos con postura horizontal y cajas que coinciden generan un **indicio para revisar** de severidad media. Se envía el segundo fotograma con pixelado de la vista. El pixelado reduce detalle identificable sin garantizar anonimización completa. Los reintentos salen de una cola SQLite y conservan el mismo identificador. La revisión en Render sigue siendo necesaria para confirmar o descartar el evento.
+
+El piloto usa acceso compartido para revisión y conserva el JPEG en la base de datos. Para operación continua falta acceso individual, políticas de retención y notificaciones con el navegador cerrado. La app móvil y la asignación al guardia se integrarán después sobre el identificador de alerta existente.

@@ -166,7 +166,13 @@
       const data = await r.json();
       if (!r.ok) throw Error(data.error || 'No se pudo analizar el clip.');
       display(data,input.name,input.file,input.trigger?.blob);
-      say('Análisis terminado. Selecciona un instante y una técnica.');
+      const aviso = data.enlace_video.alerta_web;
+      const estados = {
+        encolada: 'Indicio en cola para la bandeja web.',
+        sin_indicio: 'No se observó una postura horizontal repetida.',
+        error: 'El clip se analizó, pero no se pudo guardar la alerta web.'
+      };
+      say(estados[aviso?.estado] || 'Análisis terminado. Selecciona un instante y una técnica.');
     } catch (e) { retry = input; say(e.message); }
     finally { busy = false; enable(); }
   }
