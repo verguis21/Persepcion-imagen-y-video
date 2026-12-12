@@ -3,7 +3,7 @@
     <h2 id="rev-title">Imagen · Revisión de clips</h2>
     <p>Elige un instante y recorre su análisis desde el fotograma original hasta la postura.</p>
   </header>
-  <details id="rev-live"{% if solo_clips_web %} data-solo-clips="1"{% endif %} open><summary>Entrada del clip</summary><div class="rev-controls">
+  <details id="rev-live"{% if solo_clips_web %} data-solo-clips="1"{% endif %}{% if solo_muestra %} hidden{% endif %} open><summary>Entrada del clip</summary><div class="rev-controls">
     <label{% if solo_clips_web %} hidden{% endif %}><input type="checkbox" id="rev-auto" checked> Capturar 4 s cuando Video pase a riesgo alto</label>
     <button type="button" id="rev-mark" disabled{% if solo_clips_web %} hidden{% endif %}>Marcar 4 s desde ahora</button>
     <label class="rev-upload">Abrir clip local<input id="rev-file" type="file" accept="video/mp4,video/webm,video/quicktime,.mov"></label>
@@ -20,7 +20,7 @@
     <div class="rev-transfer">
       <strong>Entrada a Imagen</strong>
       <p id="rev-origin"></p>
-      <details id="rev-trigger" hidden><summary id="rev-trigger-caption">Fotograma de referencia de Video</summary><canvas id="rev-canvas"></canvas><p id="rev-trigger-text"></p></details>
+      <details id="rev-trigger" hidden{% if solo_muestra %} open{% endif %}><summary id="rev-trigger-caption">Fotograma de referencia de Video</summary><canvas id="rev-canvas"></canvas><p id="rev-trigger-text"></p></details>
     </div>
     <details id="rev-playback" hidden><summary>Reproducir clip</summary><video id="rev-recording" controls playsinline></video></details>
     <h3>Instante del clip</h3>

@@ -24,11 +24,16 @@
   </header>
   {% if csrf %}
   <main class="contenedor" id="panel" data-csrf="{{ csrf }}">
+    <nav class="navegacion" aria-label="Áreas del proyecto">
+      <a href="{{ url_for('inicio') }}" aria-current="page">Alertas</a>
+      <a href="#carga-clip">Analizar un clip</a>
+      <a href="{{ url_for('revision_integrada') }}">Revisión por etapas</a>
+    </nav>
     <div class="titulo">
       <div><h1>Alertas</h1><p>Revisa la evidencia y registra el resultado.</p></div>
       <p id="conexion" class="conexion" role="status">Conectando…</p>
     </div>
-    <details class="tarjeta carga-clip">
+    <details class="tarjeta carga-clip" id="carga-clip">
       <summary>Analizar un clip</summary>
       <form id="analizar-clip">
         <p>El navegador analiza hasta 10,5 s. Si encuentra una postura horizontal repetida, envía una imagen pixelada a la bandeja.</p>

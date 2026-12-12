@@ -13,13 +13,15 @@ import re
 import secrets
 import sqlite3
 
-from flask import Flask, Response, abort, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, Response, abort, jsonify, redirect, render_template, request, send_from_directory, session, url_for
+from jinja2 import ChoiceLoader, FileSystemLoader, PrefixLoader
 from PIL import Image, UnidentifiedImageError
 
 
 ESTADOS = {"pendiente", "confirmada", "descartada"}
 METADATOS = "id, camara, ubicacion, motivo, severidad, ocurrio, recibido, origen, estado, revisado"
 LIMITE_IMAGEN = 1_000_000
+MODULO_IMAGEN = Path(__file__).resolve().parents[1] / "integracion/modulos/imagen"
 
 
 def ahora():
@@ -32,6 +34,9 @@ def coincide(valor, esperado):
 
 def crear_app(config=None):
     app = Flask(__name__)
+    app.jinja_loader = ChoiceLoader([app.jinja_loader, PrefixLoader({
+        "revision_integrada": FileSystemLoader(MODULO_IMAGEN / "templates")
+    })])
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("ALERTAS_SESSION_KEY"),
         CLAVE_REVISION=os.environ.get("ALERTAS_CLAVE_REVISION"),
@@ -110,6 +115,18 @@ def crear_app(config=None):
     def exigir_revision():
         if "csrf" not in session:
             abort(401)
+
+    @app.get("/revision")
+    def revision_integrada():
+        return (render_template("revision_web.html", solo_muestra=True, solo_clips_web=True)
+                if "csrf" in session else redirect(url_for("inicio")))
+
+    @app.get("/modulos/imagen/static/<nombre>")
+    def archivo_revision(nombre):
+        exigir_revision()
+        if nombre not in {"revision.css", "revision.js", "caso-pasamano.json"}:
+            abort(404)
+        return send_from_directory(MODULO_IMAGEN / "static", nombre)
 
     @app.post("/salir")
     def salir():

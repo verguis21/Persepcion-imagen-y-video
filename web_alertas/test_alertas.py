@@ -77,3 +77,17 @@ def test_indicio_del_navegador_requiere_sesion_y_es_idempotente(cliente):
     assert primero.json["id"] == repetido.json["id"]
     [fila] = cliente.get("/api/v1/alertas").json["alertas"]
     assert fila["origen"] == "clip" and "2.25 s" in fila["motivo"]
+
+
+def test_revision_completa_y_su_caso_requieren_sesion(cliente):
+    archivo = "/modulos/imagen/static/caso-pasamano.json"
+    assert cliente.get("/revision").status_code == 302
+    assert cliente.get(archivo).status_code == 401
+    ingresar(cliente)
+    revision = cliente.get("/revision")
+    assert revision.status_code == 200
+    for etapa in (b"optica", b"mejora", b"deteccion", b"entorno", b"postura"):
+        assert b'data-rev-stage="' + etapa + b'"' in revision.data
+    caso = cliente.get(archivo).json
+    assert len(caso["evidencia"]["fotogramas"]) == len(caso["muestras"]) == 4
+    assert cliente.get("/modulos/imagen/static/otro.json").status_code == 404

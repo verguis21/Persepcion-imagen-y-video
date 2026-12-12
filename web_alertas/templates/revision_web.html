@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Revisión por etapas · Vigilancia de escaleras</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='alertas.css') }}">
+  <link rel="stylesheet" href="{{ url_for('archivo_revision', nombre='revision.css') }}">
+  <script src="{{ url_for('archivo_revision', nombre='revision.js') }}" defer></script>
+</head>
+<body>
+  <header class="barra">
+    <div class="contenedor cabecera"><strong>Vigilancia de escaleras</strong></div>
+  </header>
+  <main class="contenedor">
+    <nav class="navegacion" aria-label="Áreas del proyecto">
+      <a href="{{ url_for('inicio') }}">Alertas</a>
+      <a href="{{ url_for('inicio', _anchor='carga-clip') }}">Analizar un clip</a>
+      <a href="{{ url_for('revision_integrada') }}" aria-current="page">Revisión por etapas</a>
+    </nav>
+    <p class="aviso">Caso de Video e Imagen preanalizado. Para analizar un archivo propio, usa <a href="{{ url_for('inicio', _anchor='carga-clip') }}">Analizar un clip</a>.</p>
+    {% include 'revision_integrada/imagen/revision.html' %}
+  </main>
+</body>
+</html>

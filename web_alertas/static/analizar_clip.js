@@ -1,6 +1,10 @@
 const formulario = document.querySelector('#analizar-clip');
 const video = document.querySelector('#video-clip');
 const estado = document.querySelector('#estado-clip');
+if (location.hash === '#carga-clip') formulario.closest('details').open = true;
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#carga-clip') formulario.closest('details').open = true;
+});
 const paquete = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
 const modelo = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 const pasoS = 0.25;
