@@ -1,5 +1,4 @@
 """Análisis por fotograma sin abrir cámara ni tocar RiskEngine/Video."""
-import math
 import time
 import cv2
 from .calidad import validar_bgr
@@ -7,6 +6,7 @@ from .preprocesamiento import mejorar_imagen
 from .detector import detectar_imagen
 from .pose import analizar_postura
 from .analizador import calcular_iou
+from .relaciones import UMBRAL_OBJETO_REL, altura_persona, muneca_mas_cercana, munecas_visibles
 
 
 def _conf_punto(puntos, indice, umbral=0.5):
@@ -18,32 +18,19 @@ def _conf_punto(puntos, indice, umbral=0.5):
     return [round(float(p[0]), 1), round(float(p[1]), 1)]
 
 
-def _dist(a, b):
-    return math.dist(a, b) if a is not None and b is not None else None
-
-
 def _asociar_telefono(cel, personas):
     """Proximidad relativa: pista geométrica, NO prueba de uso/distracción."""
     x1,y1,x2,y2 = cel['bbox']
     centro = [(x1+x2)/2, (y1+y2)/2]
     candidatos = []
     for p in personas:
-        bbox = p['bbox']
-        ancho = max(float(bbox[2])-float(bbox[0]), 1)
-        alto = max(float(bbox[3])-float(bbox[1]), 1)
-        pose = p.get('pose') or {}
-        puntos = pose.get('puntos_corporales', [])
-        manos = [_conf_punto(puntos, 9), _conf_punto(puntos, 10)]
-        d = [_dist(centro, mano) for mano in manos]
-        d = [v for v in d if v is not None]
-        # Si la pose no es visible, no inferimos proximidad.
-        if d:
-            rel = min(d) / max(ancho, alto)
-            candidatos.append((rel, p['detection_id']))
+        cercana = muneca_mas_cercana(centro, munecas_visibles(p), altura_persona(p))
+        if cercana is not None:
+            candidatos.append((cercana[1], p['detection_id']))
     if not candidatos:
         return {'estado': 'no_evaluable', 'persona_id': None, 'distancia_relativa_mano': None}
     dist, idx = min(candidatos)
-    return {'estado': 'cerca_de_mano' if dist <= .20 else 'sin_proximidad_clara',
+    return {'estado': 'cerca_de_mano' if dist <= UMBRAL_OBJETO_REL else 'sin_proximidad_clara',
             'persona_id': idx, 'distancia_relativa_mano': round(dist, 3)}
 
 

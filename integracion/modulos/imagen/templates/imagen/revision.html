@@ -2,40 +2,59 @@
   <header>
     <h2 id="rev-title">Revisión de clips</h2>
     <p>Elige un fotograma para comparar el original con la mejora y revisar las detecciones.</p></header>
-  <details id="rev-live"><summary>Cargar un clip o capturar desde Video</summary><div class="rev-controls">
-    <label><input type="checkbox" id="rev-auto" checked> Capturar 4 s cuando Video pase a riesgo alto</label>
-    <button type="button" id="rev-mark" disabled>Marcar 4 s desde ahora</button>
-    <label class="rev-upload">Abrir clip local<input id="rev-file" type="file" accept="video/mp4,video/webm,video/quicktime,.mov"></label>
+  <details id="rev-live" open><summary>Opciones de captura y análisis</summary><div class="rev-controls">
+    <label for="rev-auto">Modo de captura</label>
+    <select id="rev-auto"><option value="manual">Solo manual</option><option value="riesgo">Al pasar a riesgo alto</option><option value="periodica">Cada 15 s</option></select>
+    <button type="button" id="rev-mark" disabled>Grabar clip</button>
     <label for="rev-interval">Intervalo <select id="rev-interval"><option value="1">1 s · rápido</option><option value="0.2">0,2 s · detallado</option></select></label>
-    <span>Hasta 10,5 s · 18 MB</span>
-  </div></details>
+    <label for="rev-model">Celular <select id="rev-model"><option value="actual">Peso actual</option><option value="candidato">Candidato</option></select></label>
+    <span>Hasta 10,5 s por clip</span>
+  </div><p><a id="rev-download-clip" hidden>Descargar último clip capturado</a></p><p>Abre el video una vez en <a href="#scam">Video</a>. Analízalo completo o graba un tramo de hasta 10 s.</p></details>
   <div class="rev-controls"><button type="button" id="rev-example">Ver caso de muestra</button>
     <button type="button" id="rev-retry" hidden>Reintentar análisis</button></div>
   <p id="rev-state" role="status">Esperando una muestra.</p>
   <div id="rev-result" hidden>
-    <p id="rev-origin"></p>
+    <div class="rev-controls">
+      <p id="rev-origin"></p>
+      <button type="button" id="rev-repeat" hidden>Reanalizar con el peso elegido</button>
+    </div>
     <video id="rev-recording" controls playsinline hidden></video>
-    <div class="rev-timeline" id="rev-times" aria-label="Instantes del clip"></div>
+    <div class="rev-controls">
+      <label for="rev-time">Instante del clip</label>
+      <select id="rev-time"></select>
+      <button type="button" id="rev-prev">Anterior</button>
+      <button type="button" id="rev-next">Siguiente</button>
+    </div>
+    <dl id="rev-counts" class="rev-counts" aria-label="Conteo del fotograma" aria-live="polite"></dl>
+    <p id="rev-person-sources" hidden></p>
     <p id="rev-cue" class="rev-cue" hidden>Indicio de postura para revisión</p>
-    <label class="rev-mode">Tratamiento <select id="rev-mode"><option value="adaptativo">Adaptativo</option><option value="gamma">Corrección gamma</option><option value="clahe">CLAHE</option></select></label>
+    <label class="rev-mode">Ajuste de imagen <select id="rev-mode"><option value="adaptativo">Adaptativo</option><option value="gamma">Corrección gamma</option><option value="clahe">CLAHE</option></select></label>
     <div class="rev-pair">
       <figure><img id="rev-original" alt="Fotograma original seleccionado"><figcaption>Original</figcaption></figure>
       <figure><img id="rev-marked" alt="Mismo instante tras el tratamiento"><figcaption id="rev-caption"></figcaption></figure>
     </div>
+    <p id="rev-treatment-result" role="status"></p>
+    <details id="rev-compare">
+      <summary>Comparar Gamma y CLAHE</summary>
+      <div class="rev-pair">
+        <figure><img id="rev-gamma-image" alt="Fotograma con ajuste gamma"><figcaption>Gamma</figcaption></figure>
+        <figure><img id="rev-clahe-image" alt="Fotograma con ajuste CLAHE"><figcaption>CLAHE</figcaption></figure>
+      </div>
+    </details>
     <p id="rev-discards" hidden></p>
     <details><summary>Mediciones y detecciones por objeto</summary>
       <div id="rev-metrics"></div>
       <p id="rev-ops"></p><small>Los aciertos se miden al comparar las cajas con etiquetas de referencia.</small>
     </details>
     <details id="rev-quality" hidden>
-      <summary>Mejora adaptativa y mapa de contornos</summary>
+      <summary>Mapa de contornos</summary>
       <p id="rev-quality-ops"></p>
       <div class="rev-pair">
-        <figure><img id="rev-quality-image" alt="Mejora adaptativa"><figcaption>Calidad adaptada</figcaption></figure>
-        <figure><img id="rev-quality-contours" alt="Mapa de contornos"><figcaption>Contornos</figcaption></figure>
+        <figure><img id="rev-quality-original" alt="Contornos del fotograma original"><figcaption>Original</figcaption></figure>
+        <figure><img id="rev-quality-contours" alt="Contornos tras aplicar el tratamiento"><figcaption id="rev-contour-caption"></figcaption></figure>
       </div>
     </details>
-    <details><summary>Detecciones y postura del flujo adaptativo</summary><img id="rev-pose" alt="Personas, objetos y pose del análisis adaptativo">
+    <details open><summary>Detecciones y postura del flujo adaptativo</summary><img id="rev-pose" alt="Personas, objetos y pose del análisis adaptativo">
     <div id="rev-personas"></div>
     </details>
     <details><summary>Calidad, escena, objetos y limitaciones</summary><p id="rev-limits"></p><pre id="rev-detail"></pre></details>

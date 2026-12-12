@@ -38,6 +38,12 @@ def altura_persona(persona):
     return max(1.0, float(caja[3]) - float(caja[1])) if len(caja) == 4 else 1.0
 
 
+def muneca_mas_cercana(centro, munecas, altura):
+    """Devuelve lado y distancia relativa, o None si no se ve ninguna muñeca."""
+    return min(((lado, math.dist(centro, punto) / altura) for lado, punto in munecas.items()),
+               key=lambda par: par[1], default=None)
+
+
 def _distancia_punto_segmento(punto, segmento):
     x1, y1, x2, y2 = (float(v) for v in segmento)
     dx, dy = x2 - x1, y2 - y1
@@ -60,7 +66,7 @@ def objetos_en_mano(persona, objetos, *, umbral_rel=UMBRAL_OBJETO_REL):
         if objeto.get('clase') == 'person' or len(caja) != 4:
             continue
         centro = ((float(caja[0]) + float(caja[2])) / 2.0, (float(caja[1]) + float(caja[3])) / 2.0)
-        mano, distancia = min(((m, math.dist(centro, p) / altura) for m, p in munecas.items()), key=lambda par: par[1])
+        mano, distancia = muneca_mas_cercana(centro, munecas, altura)
         if distancia <= umbral_rel:
             confianza = objeto.get('confianza_detector', objeto.get('confianza'))
             salida.append({'indice_objeto': indice, 'clase': objeto.get('clase'), 'mano': mano,

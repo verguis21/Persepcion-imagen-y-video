@@ -98,7 +98,7 @@
   .zonebar b { color:#c878c8; font-size:13px; }
   .placeholder { color:#39404f; font-size:13px; padding:60px 20px; text-align:center; }
   .risk { border-radius:8px; padding:14px; margin-bottom:12px; border:1px solid; }
-  /* Panel lateral de alertas (RQF08) */
+  /* Panel lateral de alertas */
   .alert-box { border:1px solid var(--line); border-radius:10px; background:var(--panel);
                margin-bottom:14px; max-height:340px; overflow:auto; }
   .alert-item { display:flex; gap:10px; padding:10px; border-bottom:1px solid #1d212a; }
@@ -198,31 +198,35 @@
   </div>
 
   <div class="tabs" style="margin-top:14px">
-    {% if modules.get('imagen') %}<div class="tab on" data-p="expo">Exposición</div>{% endif %}
-    <div class="tab{% if not modules.get('imagen') %} on{% endif %}" data-p="cam">Video en vivo</div>
+    <div class="tab on" data-p="cam">Video y revisión</div>
     {% if modules.get('audio') %}<div class="tab" data-p="audio" id="tab-audio">🎙 Audio<span class="tab-badge" id="apl-tab-badge"></span></div>{% endif %}
-    {% if modules.get('imagen') %}<div class="tab" data-p="imagen">Imagen técnica</div>{% endif %}
+    {% if modules.get('imagen') %}<div class="tab" data-p="imagen">Fotografía técnica</div>{% endif %}
     <div class="tab" data-p="info">Clases y requisitos</div>
   </div>
 
-  {% if modules.get('imagen') %}
-  <div class="panel on" id="p-expo">
+  <div class="panel on" id="p-cam">
+    {% if modules.get('imagen') %}
     <link rel="stylesheet" href="{{ url_for('imagen_ui.static', filename='revision.css') }}">
-    {% include 'imagen/revision.html' %}
     <script src="{{ url_for('imagen_ui.static', filename='revision.js') }}" defer></script>
-  </div>
-  {% endif %}
-
-  <!-- CAMARA -->
-  <div class="panel{% if not modules.get('imagen') %} on{% endif %}" id="p-cam">
+    {% endif %}
     <div class="grid">
       <div>
         <div class="camctl">
           <div class="camctl-actions">
             <button id="bcam">Conectar webcam</button>
+            <button type="button" id="bvideo" class="ghost">Abrir video local</button>
+            <button type="button" id="breplay" class="ghost" hidden>Volver a reproducir</button>
+            <input id="video-source" type="file" accept="video/*,.mkv,.mov" hidden>
+            {% if modules.get('imagen') %}
+            <button type="button" id="rev-mark-live" class="ghost" disabled>Grabar clip</button>
+            <button type="button" id="rev-analyze-video" class="ghost" hidden>Analizar video en Imagen</button>
+            <a href="#revision-clip">Ver revisión en Imagen</a>
+            {% endif %}
             <button id="bstop" class="ghost" disabled>Detener</button>
             <button class="ghost camctl-setup" id="bzone" title="Marca sobre la imagen dónde está la escalera y el pasamanos. Las personas fuera de la escalera no generan alertas, solo cuentan los objetos dentro de ella y el pasamanos se comprueba con la línea real.">Configurar zona</button>
           </div>
+          <p id="video-source-state" role="status"></p>
+          {% if modules.get('imagen') %}<p id="rev-live-state" role="status"></p>{% endif %}
           <div class="camctl-groups">
             <fieldset class="cg cg-sens">
               <legend>Detección</legend>
@@ -289,7 +293,7 @@
       <div>
         <div class="card" id="camrisk"></div>
         <div class="card" style="margin-bottom:16px">
-          <h2>Alertas · RQF08 <span class="req" style="text-transform:none;letter-spacing:0">(vídeo{% if modules.get('audio') %} + audio{% endif %})</span></h2>
+          <h2>Alertas <span class="req" style="text-transform:none;letter-spacing:0">(vídeo{% if modules.get('audio') %} + audio{% endif %})</span></h2>
           <div class="alert-box" id="alertbox3"><div class="req">Sin alertas.</div></div>
 <div class="alert-bar">
               <a id="zip3" href="/api/alertas.zip" download="alertas.zip"
@@ -304,11 +308,12 @@
             Coloca la cámara fija mirando una escalera y pide a alguien que la recorra.
             <br><br>
             La imagen de la izquierda es la que ve el navegador; el modelo corre
-            en el servidor. {% if modules.get('imagen') %}Para revisar un archivo o consultar un clip capturado, abre Exposición.{% endif %}
+            en el servidor. {% if modules.get('imagen') %}Los clips capturados y los archivos subidos se revisan más abajo.{% endif %}
           </div>
         </div>
       </div>
     </div>
+    {% if modules.get('imagen') %}{% include 'imagen/revision.html' %}{% endif %}
   </div>
 
   {% if modules.get('audio') %}{% include "audio/panel.html" %}{% endif %}
@@ -317,23 +322,20 @@
   <!-- INFO -->
   <div class="panel" id="p-info">
     <div class="card">
-      <h2>Clases del modelo y su relación con Caso.md</h2>
+      <h2>Clases del detector de Video</h2>
       <div class="legend">
         {% for cid, info in classes.items() %}
         <div style="padding:9px 0;border-bottom:1px solid #1d212a">
           <span class="dot" style="background:rgb({{ info.color[2] }},{{ info.color[1] }},{{ info.color[0] }})"></span>
           <b>{{ info.name }}</b>
-          <span class="req">· id {{ cid }} · {{ info.req }} · riesgo {{ info.risk }}</span>
+          <span class="req">· id {{ cid }} · riesgo {{ info.risk }}</span>
           <div class="req" style="margin:3px 0 0 15px">{{ info.desc }}</div>
         </div>
         {% endfor %}
       </div>
       <div class="note">
         <b>Alcance real del detector.</b> El modelo solo distingue estas 6 categorías.
-        Las categorías 1, 2 y 3 de <b>RQF02</b> (obstáculos en los escalones, no uso del
-        pasamanos y distracciones) <b>no están cubiertas</b>: no hay datos para ellas y,
-        según el diseño de <code>Caso.md</code>, se resuelven con keypoints de MediaPipe,
-        no con cajas de YOLO.
+        Las señales sobre obstáculos, pasamanos y distracción se presentan por separado en el panel de Video.
       </div>
     </div>
   </div>
@@ -458,30 +460,30 @@ function riskPanels(d) {
   // RQF02 (1) obstaculos
   const obs = d.obstaculos || [];
   h += `<div class="card" style="margin-bottom:12px">
-    <h2>Obstáculos en la escalera · RQF02 (1)</h2>`;
+    <h2>Obstáculos en la escalera</h2>`;
   h += obs.length
     ? '<table>' + obs.map(o=>`<tr><td>${o.objeto}</td>
-        <td class="req">${o.tipo === 'telefono' ? 'RQF02 (3) móvil'
+        <td class="req">${o.tipo === 'telefono' ? 'Teléfono'
             : o.tipo === 'obstaculo_escalon' ? 'obstáculo (riesgo medio)' : 'escena'}</td></tr>`).join('') + '</table>'
     : '<div class="req">Ningún objeto detectado sobre el escalón.</div>';
   h += '</div>';
   // RQF02 (2)(3) postura
   const pos = d.postura || [];
   h += `<div class="card" style="margin-bottom:12px">
-    <h2>Postura yTransitSafe · RQF02 (2)(3)</h2>`;
+    <h2>Postura y tránsito</h2>`;
   h += pos.length
     ? '<table>' + pos.map(p=>`<tr><td>${p.tipo.replace(/_/g,' ')}</td>
-        <td>${p.ref}</td></tr>`).join('') + '</table>'
+        <td>${p.riesgo || '—'}</td></tr>`).join('') + '</table>'
     : '<div class="req">Sin señales de pasamanos, distracción ni tambaleo.</div>';
   h += '</div>';
   // RQF07 alertas
   const al = d.alertas || [];
   h += `<div class="card" style="margin-bottom:12px">
-    <h2>Alertas confirmadas · RQF06 / RQF07</h2>`;
+    <h2>Alertas confirmadas</h2>`;
   h += al.length
     ? '<table>' + al.map(a=>`<tr><td>${a.alert_id}</td><td>${a.risk_type.replace(/_/g,' ')}</td>
         <td>${a.duration_s}s</td></tr>`).join('') + '</table>'
-    : '<div class="req">Ninguna alerta: no hay riesgo persistente más de 3 s (RQF06).</div>';
+    : '<div class="req">Sin alertas confirmadas.</div>';
   h += '</div>';
   const col = d.sistema === 'OPERATIVO' ? '#3fb85a'
             : d.sistema === 'DEGRADADO' ? '#f2a83c' : '#e03c3c';
@@ -490,7 +492,7 @@ function riskPanels(d) {
   if (d.esqueletos) {
     const f = (v, u='') => v == null ? '—' : `${v}${u}`;
     h += `<div class="card" style="margin-bottom:12px">
-      <h2>Esqueletos · YOLOv8-Pose · RQF02 (4)</h2>`;
+      <h2>Esqueletos · YOLOv8-Pose</h2>`;
     h += sks.length ? '<table><tr><th>ID</th><th>Estado</th><th>Tronco</th><th>Cadera</th><th>CdM</th></tr>' +
       sks.map(x => { const m = x.metricas || {}, e = x.equilibrio || {};
         const col = e.estado === 'perdida_equilibrio' ? 'var(--alto)' : e.estado === 'inestable' ? 'var(--medio)' : 'var(--bajo)';
@@ -502,11 +504,11 @@ function riskPanels(d) {
       : '<div class="req">Sin esqueletos con identidad.</div>';
     h += '</div>';
   }
-  h += `<div class="card"><h2>Estado del sistema · RQNF09</h2>
+  h += `<div class="card"><h2>Estado del sistema</h2>
     <div class="stat"><span>Estado</span><b style="color:${col}">${d.sistema}</b></div>
     <div class="stat"><span>Identidades seguidas</span><b>${d.tracks||0}</b></div>
-    <div class="stat"><span>Umbrales</span><b>75% / 85% (RQF04)</b></div>
-    <div class="stat"><span>Rostros</span><b>anonimizados (RQNF14)</b></div></div>`;
+    <div class="stat"><span>Umbrales</span><b>75% / 85%</b></div>
+    <div class="stat"><span>Rostros</span><b>anonimizados</b></div></div>`;
   return h;
 }
 
@@ -526,7 +528,7 @@ function detTable(dets) {
     // /api/frame devuelve la caja normalizada (0..1): se muestra tal cual.
     const caja = Array.isArray(d.bbox)
       ? d.bbox.join(', ')
-      : '<span class="req">' + (d.ref || '—') + '</span>';
+      : '<span class="req">' + 'Señal de postura' + '</span>';
     h += `<tr><td>${nombre}</td>
           <td>${d.risk || '—'}</td><td class="req">${caja}</td></tr>`;
   }
@@ -719,7 +721,7 @@ function drawBoxes(src, dst, d) {
       const col = RISK_COLOR[b.risk] || '#dcdcdc';
       c.font = 'bold 13px system-ui,sans-serif';
       c.fillStyle = col;
-      c.fillText(`${(b.tipo||'').replace(/_/g,' ').toUpperCase()} ${b.ref||''}`.trim(),
+      c.fillText(`${(b.tipo||'').replace(/_/g,' ').toUpperCase()}`.trim(),
                   10, 54 + 16 * (d._sp = (d._sp||0) + 1) - 16);
       continue;
     }
@@ -827,11 +829,24 @@ async function b64ToBitmap(s) {
   const r = await fetch('data:image/jpeg;base64,' + b64);
   return createImageBitmap(await r.blob());
 }
+let replay = null;
+let archivoVideo = null;
+let duracionArchivoVideo;
 let audioEl = null;  // <audio> para playback local del micrófono
 
-function stopCam() {
-  window.revisionImagen?.detener();
+function stopCam(conservarClip = false) {
+  window.revisionImagen?.detener(conservarClip);
   cam.on = false;
+  if (replay) {
+    replay.video.pause();
+    replay.video.removeAttribute('src');
+    replay.video.load();
+    replay.video.remove();
+    URL.revokeObjectURL(replay.url);
+    replay = null;
+  }
+  $('#bvideo').disabled = false;
+  $('#breplay').disabled = false;
   if (shown.img && shown.img.close) shown.img.close();
   shown = { fid: 0, img: null, sr: false };
   frameBuffer.clear();
@@ -848,7 +863,70 @@ function stopCam() {
   $('#camrisk').innerHTML = ''; $('#cammeta').textContent = '';
 }
 
-$('#bstop').onclick = stopCam;
+$('#bstop').onclick = () => stopCam(true);
+$('#bvideo').onclick = () => $('#video-source').click();
+$('#breplay').onclick = () => iniciarVideoLocal();
+const analizarVideo = $('#rev-analyze-video');
+if (analizarVideo) analizarVideo.onclick = () => {
+  if (window.revisionImagen?.abrirArchivo(archivoVideo, duracionArchivoVideo)) {
+    $('#revision-clip').scrollIntoView({block:'start'});
+  }
+};
+$('#video-source').onchange = (event) => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file || cam.on) return;
+  archivoVideo = file;
+  duracionArchivoVideo = undefined;
+  $('#breplay').hidden = false;
+  if (analizarVideo) analizarVideo.hidden = false;
+  iniciarVideoLocal();
+};
+
+async function iniciarVideoLocal() {
+  if (!archivoVideo || cam.on) return;
+  const estado = $('#video-source-state');
+  const video = document.createElement('video');
+  if (typeof video.captureStream !== 'function') {
+    estado.textContent = 'Para reproducir como fuente de Video, usa un navegador compatible. Puedes analizar el archivo directamente en Imagen.';
+    return;
+  }
+  const source = {video, url: URL.createObjectURL(archivoVideo), file: archivoVideo};
+  replay = source;
+  cam.on = true;
+  $('#bcam').disabled = true;
+  $('#bvideo').disabled = true;
+  $('#breplay').disabled = true;
+  $('#bstop').disabled = false;
+  estado.textContent = 'Abriendo ' + source.file.name + '…';
+  video.muted = true;
+  video.playsInline = true;
+  video.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none';
+  document.body.appendChild(video);
+  video.src = source.url;
+  video.addEventListener('ended', () => {
+    if (replay !== source) return;
+    stopCam(true);
+    $('#scam').textContent = 'Reproducción terminada.';
+    estado.textContent = source.file.name + ' · Pulsa «Volver a reproducir» para verlo desde el inicio.';
+  }, {once:true});
+  try {
+    await video.play();
+    if (replay !== source) return;
+    cam.stream = video.captureStream();
+    duracionArchivoVideo = video.duration;
+    estado.textContent = source.file.name +
+      (Number.isFinite(video.duration) ? ' · ' + video.duration.toFixed(1) + ' s' : '') +
+      ' · Graba un tramo o analiza el archivo completo en Imagen.';
+    await iniciarVista(video);
+  } catch {
+    if (replay !== source) return;
+    stopCam();
+    estado.textContent = 'El navegador no pudo reproducir ' + source.file.name +
+      '. Prueba «Analizar video en Imagen» si el clip dura hasta 10,5 s.';
+    camFail('Reproducción no disponible para este archivo.');
+  }
+}
 
 // Casilla "Mostrar siempre cuadros y esqueletos" (recordada en el navegador)
 $('#overlayAlways').checked = overlay.always;
@@ -877,7 +955,7 @@ $('#bcam').onclick = async () => {
   $('#bcam').disabled = true; $('#bcam').textContent = 'Conectando…';
   cam.on = true; cam.intentos = 0;
   cam.stream = await conectarCamara();
-  if (!cam.stream) { $('#bcam').disabled = false; $('#bcam').textContent = 'Conectar webcam'; cam.on = false; return; }
+  if (!cam.stream) { $('#breplay').disabled = false; $('#bvideo').disabled = false; $('#bcam').disabled = false; $('#bcam').textContent = 'Conectar webcam'; cam.on = false; return; }
   cam.stream.getVideoTracks()[0]?.addEventListener('ended', () => {
     if (cam.on) { setTimeout(() => { if (cam.on) $('#bcam').click(); }, 3000); }
   });
@@ -920,6 +998,10 @@ $('#bcam').onclick = async () => {
      }
   }
 
+  await iniciarVista();
+};
+
+async function iniciarVista(videoLocal = null) {
     cam.last = performance.now(); cam.sent = 0; cam.err = null;
     cam.fps = 0; cam.t0 = 0;
 
@@ -927,7 +1009,7 @@ $('#bcam').onclick = async () => {
    // El stream capturado incluye pista de audio del micrófono. Se reproduce
    // localmente en un <audio> (NO en el servidor) para que el usuario escuche
    // lo que capta la cámara en tiempo real.
-    const audioTracks = cam.stream.getAudioTracks();
+    const audioTracks = videoLocal ? [] : cam.stream.getAudioTracks();
     if (audioTracks.length > 0) {
       audioEl = document.createElement('audio');
       audioEl.srcObject = cam.stream;
@@ -953,10 +1035,13 @@ $('#bcam').onclick = async () => {
   // queda con videoWidth = 0 y el canvas sale 0x0, con lo que toBlob() devuelve
   // null y no se envia ni un frame (la imagen se queda en negro). Se mantiene
   // en el DOM con tamaño 1px, fuera de la vista.
-  const v = document.createElement('video');
-  v.srcObject = cam.stream; v.muted = true; v.playsInline = true; v.autoplay = true;
-  v.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none';
-  document.body.appendChild(v);
+  const v = videoLocal || document.createElement('video');
+  if (!videoLocal) {
+    v.srcObject = cam.stream; v.muted = true; v.playsInline = true; v.autoplay = true;
+    v.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none';
+    document.body.appendChild(v);
+  }
+  cam.video = v;
 
   // previsualizacion en crudo: deja claro de inmediato si la camara llega al
   // navegador, aunque la inferencia falle
@@ -969,7 +1054,7 @@ $('#bcam').onclick = async () => {
   const setStat = () => {
     $('#cammeta').innerHTML =
       `${cam.ok ? 'conectada' : '<b style="color:#e03c3c">sin señal</b>'} · ` +
-      `cámara ${v.videoWidth}×${v.videoHeight} → envío ${small.width}×${small.height} · ` +
+      `${videoLocal ? 'video local' : 'cámara'} ${v.videoWidth}×${v.videoHeight} → envío ${small.width}×${small.height} · ` +
       `${cam.sent} frames · ${cam.fps.toFixed(1)} fps · ` +
       `${$('#fast').checked ? 'mejora Real-ESRGAN x4 activa' : 'sin mejora de calidad'} · ` +
       `sensibilidad ${$('#ccam').value}` +
@@ -978,6 +1063,7 @@ $('#bcam').onclick = async () => {
 
   try {
     await v.play();
+    if (cam.video !== v) return;
     // se espera a que haya dimensiones reales antes de crear el canvas
     if (v.readyState < 1 || !v.videoWidth) {
       await new Promise((res, rej) => {
@@ -986,14 +1072,19 @@ $('#bcam').onclick = async () => {
       });
     }
   } catch (e) {
+    if (cam.video !== v) return;
     stopCam();
     return camFail('No se pudo iniciar la cámara: ' + (e.message || e.name));
   }
+  if (cam.video !== v) return;
   if (!v.videoWidth) {
     stopCam();
     return camFail('El navegador no entrega imagen de la cámara. Puede que esté ' +
                    'ocupada por otra aplicación (Zoom, Teams,OBS).');
   }
+
+  window.revisionImagen?.conectar(cam.stream, Boolean(videoLocal));
+  $('#bstop').disabled = false;
 
   const cv = document.createElement('canvas');
   cv.width = v.videoWidth; cv.height = v.videoHeight;
@@ -1064,7 +1155,7 @@ $('#bcam').onclick = async () => {
       // En live async un frame caído no es problema: el siguiente tick refresca.
       // No se lanza error (antes el safety-timeout a 500ms mostraba
       // "el canvas no se pudo convertir en imagen" de forma intermitente).
-      if (!blob) return;
+      if (!blob || cam.video !== v) return;
       // Tag de secuencia + buffer: se guarda el blob para poder dibujar las
       // cajas sobre el frame que el motor analizó (ver drawBoxes más abajo).
       const fid = ++frameSeq;
@@ -1084,9 +1175,10 @@ $('#bcam').onclick = async () => {
         {method:'POST', headers:{'Content-Type':'image/jpeg'}, body: blob});
       const d = await readJson(r);
 
+      if (cam.video !== v) return;
       if (d.error) throw new Error(d.error);
-      if (cam.on && cam.video === v && frameBuffer.has(String(d.frame_id))) {
-        window.revisionImagen?.observar(d, frameBuffer.get(String(d.frame_id)), cam.stream);
+      if (frameBuffer.has(String(d.frame_id))) {
+        window.revisionImagen?.observar(d, frameBuffer.get(String(d.frame_id)));
       }
       // En modo SR on-demand (checkbox SR en vivo) el servidor devuelve
       // el frame super-resuelto 4× como `image` en base64: se dibuja ese
@@ -1137,15 +1229,20 @@ $('#bcam').onclick = async () => {
       cam.err = null;
       if (!cam.ok && cam.on) {
         setStat();
-        $('#bcam').textContent = 'Conectado';
+        if (!videoLocal) $('#bcam').textContent = 'Conectado';
         $('#bstop').disabled = false;
         cam.ok = true;  // solo si la cámara sigue activa (evita race con stopCam)
       }
   } catch (e) {
       // los errores se muestran en pantalla: antes se ignoraban y la
       // imagen se quedaba en negro sin explicar nada
-      cam.err = e.message || String(e);
+      if (cam.video === v) cam.err = e.message || String(e);
     } finally {
+      if (cam.video === v) terminarEnvio();
+    }
+  }
+
+  function terminarEnvio() {
       // cam.busy SIEMPRE se libera, incluso si setStat() o el cálculo de
       // fps fallan (causaba el dropeo brusaco a 5 fps: un error en el
       // finally del try/catch dejaba cam.busy=true para siempre).
@@ -1160,16 +1257,15 @@ $('#bcam').onclick = async () => {
         setStat();
       }
       cam.busy = false;
-    }
-  };
+  }
 
   // ScheduleFrame programa el próximo setTimeout de inmediato (sin await),
   // respetando `gap` como intervalo real. sendFrame corre en paralelo.
   const scheduleFrame = () => {
-    if (!cam.on) return;
+    if (cam.video !== v) return;
     const gap = +$('#rate').value;
     setTimeout(() => {
-      if (!cam.on) return;
+      if (cam.video !== v) return;
       if (!cam.busy) {
         sendFrame();  // fire: no se espera, scheduleFrame sigue
       }
@@ -1177,10 +1273,9 @@ $('#bcam').onclick = async () => {
     }, Math.max(0, gap));
   };
   scheduleFrame();
-  cam.video = v;
-};
+}
 
-// Panel de alertas (RQF08). Lee el historial del servidor (vídeo y, si el
+// Panel de alertas. Lee el historial del servidor (vídeo y, si el
 // módulo está activo, audio) y lo pinta en la pestaña de cámara.
 const SEV_TXT = {ALTO:'Crítico', MEDIO:'Precaución', BAJO:'Bajo', NEUTRO:'-', CONTEXTO:'-'};
 
@@ -1446,7 +1541,7 @@ function camFail(msg) {
   $('#scam').innerHTML = `<div class="placeholder" style="max-width:520px">${msg}</div>`;
   $('#bcam').disabled = false; $('#bcam').textContent = 'Conectar webcam';
 }
-window.addEventListener('beforeunload', stopCam);
+window.addEventListener('beforeunload', () => stopCam());
 </script>
 </body>
 </html>

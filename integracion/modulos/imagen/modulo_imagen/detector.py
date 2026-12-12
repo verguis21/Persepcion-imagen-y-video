@@ -1,5 +1,6 @@
 
 from functools import lru_cache
+from contextvars import ContextVar
 from pathlib import Path
 
 import cv2
@@ -12,7 +13,10 @@ def __getattr__(nombre):
     raise AttributeError(nombre)
 
 
-@lru_cache(maxsize=1)
+_PESO_CELULAR = ContextVar("peso_celular_revision", default=None)
+
+
+@lru_cache(maxsize=2)
 def _cargar_celular(pesos):
     from ultralytics import YOLO
 
@@ -23,7 +27,7 @@ def _cargar_celular(pesos):
 
 
 def _especialista_celular():
-    pesos = Path("models/imagen/celular_fpi.pt")
+    pesos = _PESO_CELULAR.get() or Path("models/imagen/celular_fpi.pt")
     return _cargar_celular(pesos.resolve()) if pesos.is_file() else None
 
 

@@ -386,3 +386,37 @@ def test_objeto_puesto_se_distingue_del_abandonado():
                              {'clase': 'backpack', 'bbox': [500, 380, 560, 440], 'confianza': 0.6}]   # sola
     f = _ev.construir_fotograma(dato)
     assert [o['solapa_persona'] for o in f['objetos']] == [True, True, False]
+
+
+def test_relacion_con_persona_localizada_solo_por_pose():
+    pose = _pose([210, 140, 330, 520])
+    pose['estado_postural'] = 'no_evaluable'
+    pose['puntos_corporales'][9] = [310, 280, 0.9]
+    dato = _dato_minimo(personas=[], poses_sin_asociar=[pose])
+    fotograma = construir_fotograma(dato)
+    persona, = fotograma['personas']
+    celular, mochila = fotograma['objetos']
+    relacion, = persona['objetos_en_mano']
+    assert persona['detection_id'] is None
+    assert persona['estado_relacion_mano'] == 'proximidad_detectada'
+    assert celular['id_persona_asociada'] == persona['id_persona']
+    assert relacion['id_objeto'] == celular['id_objeto']
+    assert relacion['mano'] == 'izquierda'
+    assert mochila['id_persona_asociada'] is None
+
+
+@pytest.mark.parametrize(('objetos', 'pose_visible', 'estado'), [
+    (False, True, 'sin_objeto_detectado'),
+    (True, False, 'sin_muneca_evaluable'),
+    (True, True, 'sin_asociacion'),
+])
+def test_distingue_causas_de_una_relacion_ausente(objetos, pose_visible, estado):
+    dato = _dato_minimo()
+    if not objetos:
+        dato['celulares'] = []
+        dato['otros_objetos'] = []
+    if not pose_visible:
+        dato['personas'][0]['pose'] = None
+    persona, = construir_fotograma(dato)['personas']
+    assert persona['estado_relacion_mano'] == estado
+    assert persona['objetos_en_mano'] == []

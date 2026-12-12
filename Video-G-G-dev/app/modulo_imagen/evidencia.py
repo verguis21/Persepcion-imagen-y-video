@@ -24,6 +24,8 @@ VALORES_PERMITIDOS = {
     'contacto_pasamanos': ('si', 'no', 'no_evaluable'),
     'origen_zona': ('calibracion_manual', 'no_disponible'),
     'mano': ('izquierda', 'derecha'),
+    'estado_relacion_mano': ('proximidad_detectada', 'sin_objeto_detectado',
+                             'sin_muneca_evaluable', 'sin_asociacion'),
     'postura_reglas_pose': ('sin_indicio_suficiente', 'inclinacion_para_revision',
                             'postura_horizontal_posible', 'no_evaluable'),
     'origen': ('yolo', 'solo_pose', 'roi_yolo', 'roi_pose'),
@@ -114,7 +116,7 @@ def validar_evidencia(evidencia) -> None:
             _exigir(persona, 'postura_reglas_pose', ruta_p)
             en_mano = _exigir(persona, 'objetos_en_mano', ruta_p, list)
             for campo in ('postura_clasificador', 'contacto_pasamanos',
-                          'postura_reglas_pose', 'origen'):
+                          'postura_reglas_pose', 'origen', 'estado_relacion_mano'):
                 _revisar_valor(persona, campo, ruta_p)
             for k, objeto in enumerate(en_mano):
                 if not isinstance(objeto, dict):
@@ -193,7 +195,7 @@ def _en_zona(caja, zona):
 
 def construir_fotograma(dato: dict) -> dict:
     """Traduce un `dato` de `analizar_frame` al fotograma del contrato."""
-    from .relaciones import contacto_pasamanos, objetos_en_mano
+    from .relaciones import contacto_pasamanos, munecas_visibles, objetos_en_mano
     extra = dato.get('evidencia_imagen') or {}
     posturas_clf = extra.get('posturas_clasificador')
     calibracion = extra.get('calibracion') or {}
@@ -202,9 +204,10 @@ def construir_fotograma(dato: dict) -> dict:
     objetos = []
     for obj in list(dato.get('celulares') or []) + list(dato.get('otros_objetos') or []):
         caja = _lista(obj.get('bbox'))
-        objetos.append({'clase': obj.get('clase'), 'bbox': caja,
+        objetos.append({'id_objeto': len(objetos) + 1, 'clase': obj.get('clase'), 'bbox': caja,
                         'confianza_detector': obj.get('confianza'),
-                        'en_zona_escalones': _en_zona(caja, zona), 'asociado_a_persona': None})
+                        'en_zona_escalones': _en_zona(caja, zona), 'asociado_a_persona': None,
+                        'id_persona_asociada': None})
     crudas = personas_de_dato(dato)
     # Una mochila puesta cae "sobre los escalones" igual que una abandonada:
     # `solapa_persona` permite distinguirlas (centro del objeto dentro de la caja de alguien).
@@ -235,9 +238,21 @@ def construir_fotograma(dato: dict) -> dict:
         for c in candidatos[i]:
             if mejor[c['indice_objeto']][0] != i:
                 continue
-            objetos[c['indice_objeto']]['asociado_a_persona'] = p['detection_id']
-            en_mano.append({'clase': c['clase'], 'mano': c['mano'], 'confianza_detector': c['confianza_detector']})
+            objeto = objetos[c['indice_objeto']]
+            objeto['asociado_a_persona'] = p['detection_id']
+            objeto['id_persona_asociada'] = i + 1
+            en_mano.append({'id_objeto': objeto['id_objeto'], 'clase': c['clase'],
+                            'mano': c['mano'], 'confianza_detector': c['confianza_detector'],
+                            'distancia_relativa': c['distancia_relativa']})
+        estado_relacion = 'sin_asociacion'
+        if en_mano:
+            estado_relacion = 'proximidad_detectada'
+        elif not objetos:
+            estado_relacion = 'sin_objeto_detectado'
+        elif not munecas_visibles(p):
+            estado_relacion = 'sin_muneca_evaluable'
         personas.append({
+            'id_persona': i + 1,
             'detection_id': p['detection_id'],
             'origen': p['origen'],
             'bbox': _lista(p['bbox']),
@@ -248,6 +263,7 @@ def construir_fotograma(dato: dict) -> dict:
             'concordancia_posturas': concordancia_posturas(regla, clasificador),
             'en_zona_escalones': _en_zona(_lista(p['bbox']), zona),
             'contacto_pasamanos': contacto_pasamanos(p, segmento),
+            'estado_relacion_mano': estado_relacion,
             'objetos_en_mano': en_mano,
         })
     calidad = extra.get('calidad')

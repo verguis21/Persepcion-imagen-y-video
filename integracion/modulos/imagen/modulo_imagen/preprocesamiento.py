@@ -47,6 +47,20 @@ def mejorar_imagen(frame, *, modo='adaptativo'):
                  'color_salida':'BGR', 'correccion_aplicada':bool(op)}
 
 
+def mapa_bordes(frame, *, umbral_alto=None):
+    """Aplica Canny, con la opción de conservar el umbral de una imagen de referencia."""
+    gris = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    suave = cv2.GaussianBlur(gris, (5, 5), 0)
+    if umbral_alto is None:
+        gx = cv2.Sobel(suave, cv2.CV_32F, 1, 0)
+        gy = cv2.Sobel(suave, cv2.CV_32F, 0, 1)
+        gradientes = cv2.magnitude(gx, gy)
+        utiles = gradientes[gradientes >= 5]
+        umbral_alto = float(np.clip(.85 * np.percentile(utiles, 80), 20, 150)) if utiles.size else 20.0
+    bordes = cv2.Canny(suave, .4 * umbral_alto, umbral_alto, L2gradient=True)
+    return bordes, umbral_alto
+
+
 def vistas_calidad(frame, *, modo='adaptativo'):
     """Vistas de la corrección y los bordes del fotograma real."""
     from .nitidez import bloque_calidad
@@ -57,14 +71,7 @@ def vistas_calidad(frame, *, modo='adaptativo'):
     if modo == 'adaptativo':
         procesada, detalle = restaurar(procesada, bloque_calidad(procesada))
         restauracion = detalle['operaciones']
-    gris = cv2.cvtColor(procesada, cv2.COLOR_BGR2GRAY)
-    suave = cv2.GaussianBlur(gris, (5, 5), 0)
-    gx = cv2.Sobel(suave, cv2.CV_32F, 1, 0)
-    gy = cv2.Sobel(suave, cv2.CV_32F, 0, 1)
-    gradientes = cv2.magnitude(gx, gy)
-    utiles = gradientes[gradientes >= 5]
-    umbral = float(np.clip(.85 * np.percentile(utiles, 80), 20, 150)) if utiles.size else 20.0
-    bordes = cv2.Canny(suave, .4 * umbral, umbral, L2gradient=True)
+    bordes, _ = mapa_bordes(procesada)
     return procesada, bordes, {
         'modo': modo, 'operaciones': datos['operaciones'] + restauracion,
         'restauracion': restauracion, 'antes': datos['antes'],
