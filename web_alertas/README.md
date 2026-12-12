@@ -20,6 +20,8 @@ Abre el panel en `http://127.0.0.1:5092` con la clave de revisión. El evento et
 
 ## Despliegue en Render
 
+El Blueprint para el piloto está en [`render.alertas.yaml`](../render.alertas.yaml). Define un servicio web y un Postgres de prueba en la misma región.
+
 - Build: `pip install -r web_alertas/requirements.txt`
 - Inicio: `gunicorn --bind 0.0.0.0:$PORT 'web_alertas.app:crear_app()'`
 - Salud: `/salud`
