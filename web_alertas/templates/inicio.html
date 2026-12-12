@@ -43,7 +43,12 @@
           <button type="submit">Analizar y avisar</button>
         </div>
         <p id="estado-clip" role="status"></p>
-        <video id="video-clip" playsinline muted preload="auto" hidden></video>
+        <video id="video-clip" class="video-resultado" playsinline muted preload="auto" hidden></video>
+        <section id="revision-propia" aria-labelledby="titulo-fotogramas" hidden>
+          <h2 id="titulo-fotogramas">Fotogramas analizados</h2>
+          <p id="conteo-clip"></p>
+          <div id="fotogramas-clip" class="fotogramas-clip" aria-label="Selecciona un fotograma para saltar a ese segundo"></div>
+        </section>
       </form>
     </details>
     <p id="aviso" class="aviso" role="status" hidden></p>

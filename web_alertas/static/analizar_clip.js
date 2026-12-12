@@ -1,6 +1,10 @@
 const formulario = document.querySelector('#analizar-clip');
 const video = document.querySelector('#video-clip');
 const estado = document.querySelector('#estado-clip');
+const galeria = document.querySelector('#revision-propia');
+const fotogramas = document.querySelector('#fotogramas-clip');
+const conteo = document.querySelector('#conteo-clip');
+let fuente;
 if (location.hash === '#carga-clip') formulario.closest('details').open = true;
 window.addEventListener('hashchange', () => {
   if (location.hash === '#carga-clip') formulario.closest('details').open = true;
@@ -84,6 +88,49 @@ function evidencia(caja) {
   return foto.toDataURL('image/jpeg', 0.78).split(',')[1];
 }
 
+function miniatura(segundo, caja, persona) {
+  const vista = document.createElement('canvas');
+  const escala = Math.min(1, 240 / Math.max(video.videoWidth, video.videoHeight));
+  vista.width = Math.max(1, Math.round(video.videoWidth * escala));
+  vista.height = Math.max(1, Math.round(video.videoHeight * escala));
+  const ctx = vista.getContext('2d');
+  ctx.drawImage(video, 0, 0, vista.width, vista.height);
+  if (caja) {
+    ctx.strokeStyle = '#ffbf3d';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(caja[0] * vista.width, caja[1] * vista.height,
+      (caja[2] - caja[0]) * vista.width, (caja[3] - caja[1]) * vista.height);
+  }
+  const boton = document.createElement('button');
+  boton.type = 'button';
+  boton.disabled = true;
+  if (caja) boton.dataset.indicio = '';
+  const imagen = new Image();
+  imagen.alt = '';
+  imagen.src = vista.toDataURL('image/jpeg', 0.72);
+  const detalle = document.createElement('small');
+  detalle.textContent = caja ? 'Postura horizontal' : persona ? 'Persona localizada' : 'Sin pose localizada';
+  boton.append(imagen, `${segundo.toFixed(2)} s`, detalle);
+  boton.onclick = () => {
+    video.pause();
+    video.currentTime = segundo;
+    fotogramas.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    boton.setAttribute('aria-current', 'true');
+  };
+  fotogramas.append(boton);
+}
+
+async function enviarIndicio(archivo, ubicacion, indicio) {
+  const huella = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await archivo.arrayBuffer())),
+    (v) => v.toString(16).padStart(2, '0')).join('');
+  const r = await fetch('/api/v1/alertas/clip', {
+    method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('#panel').dataset.csrf},
+    body: JSON.stringify({huella, ubicacion, segundo: indicio.segundo, imagen_jpeg: indicio.imagen})
+  });
+  if (!r.ok) throw new Error('Se revisó el clip, pero no se pudo entregar la alerta. Reintenta con el mismo archivo.');
+  return (await r.json()).creado;
+}
+
 formulario.addEventListener('submit', async (evento) => {
   evento.preventDefault();
   const archivo = formulario.elements.video.files[0];
@@ -93,20 +140,28 @@ formulario.addEventListener('submit', async (evento) => {
     return;
   }
   const boton = formulario.querySelector('button');
-  let url = URL.createObjectURL(archivo);
+  if (fuente) URL.revokeObjectURL(fuente);
+  fuente = URL.createObjectURL(archivo);
+  video.pause();
+  video.controls = false;
+  video.hidden = true;
+  galeria.hidden = true;
+  fotogramas.replaceChildren();
+  conteo.textContent = '';
   let detector;
   boton.disabled = true;
   try {
     estado.textContent = 'Preparando el video y el modelo de postura…';
     try {
-      await esperar('loadeddata', () => { video.src = url; });
+      await esperar('loadeddata', () => { video.src = fuente; });
     } catch {
       estado.textContent = 'Preparando una copia compatible del video…';
       const copia = await convertir(archivo);
-      URL.revokeObjectURL(url);
-      url = URL.createObjectURL(copia);
-      await esperar('loadeddata', () => { video.src = url; });
+      URL.revokeObjectURL(fuente);
+      fuente = URL.createObjectURL(copia);
+      await esperar('loadeddata', () => { video.src = fuente; });
     }
+    video.hidden = false;
     if (!Number.isFinite(video.duration) || video.duration < pasoS) {
       throw new Error('Selecciona un video reproducible de al menos 0,25 segundos.');
     }
@@ -115,34 +170,36 @@ formulario.addEventListener('submit', async (evento) => {
     detector = await PoseLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(`${paquete}/wasm`), {
       baseOptions: {modelAssetPath: modelo, delegate: 'CPU'}, runningMode: 'VIDEO', numPoses: 1
     });
-    let anterior;
+    let anterior, indicio;
+    let poses = 0;
+    galeria.hidden = false;
     for (let segundo = 0; segundo < fin; segundo += pasoS) {
       estado.textContent = `Analizando ${segundo.toFixed(2)} s…`;
       if (video.currentTime !== segundo) await esperar('seeked', () => { video.currentTime = segundo; });
-      const caja = posturaHorizontal(detector.detectForVideo(video, segundo * 1000).landmarks[0],
-        video.videoWidth, video.videoHeight);
-      if (anterior && caja && coincide(anterior, caja)) {
-        const huella = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await archivo.arrayBuffer())),
-          (v) => v.toString(16).padStart(2, '0')).join('');
-        const r = await fetch('/api/v1/alertas/clip', {
-          method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('#panel').dataset.csrf},
-          body: JSON.stringify({huella, segundo, ubicacion, imagen_jpeg: evidencia(caja)})
-        });
-        if (!r.ok) throw new Error('No se pudo entregar la alerta. Reintenta con el mismo clip.');
-        estado.textContent = (await r.json()).creado
-          ? `Indicio a los ${segundo.toFixed(2)} s. Se registró en la bandeja.` : 'La alerta de este clip ya está registrada.';
-        return;
+      const puntos = detector.detectForVideo(video, segundo * 1000).landmarks[0];
+      const caja = posturaHorizontal(puntos, video.videoWidth, video.videoHeight);
+      if (puntos) poses++;
+      miniatura(segundo, caja, Boolean(puntos));
+      if (!indicio && anterior && caja && coincide(anterior, caja)) {
+        indicio = {segundo, imagen: evidencia(caja)};
       }
       anterior = caja;
+      conteo.textContent = `${fotogramas.childElementCount} cuadros revisados · ${poses} con una pose localizada.`;
     }
-    estado.textContent = 'El clip se analizó sin encontrar una postura horizontal repetida.';
+    if (indicio) {
+      estado.textContent = await enviarIndicio(archivo, ubicacion, indicio)
+        ? `Indicio a los ${indicio.segundo.toFixed(2)} s. Se registró en la bandeja.` : 'La alerta de este clip ya está registrada.';
+    } else {
+      estado.textContent = poses ? 'El clip se analizó sin encontrar una postura horizontal repetida.'
+        : 'El clip se analizó, pero el modelo no pudo localizar una pose.';
+    }
   } catch (error) {
     estado.textContent = error.message || 'No se pudo completar el análisis.';
   } finally {
     detector?.close();
-    video.removeAttribute('src');
-    video.load();
-    URL.revokeObjectURL(url);
+    video.controls = true;
+    fotogramas.querySelectorAll('button').forEach((item) => { item.disabled = false; });
+    fotogramas.querySelector('button')?.click();
     boton.disabled = false;
   }
 });
