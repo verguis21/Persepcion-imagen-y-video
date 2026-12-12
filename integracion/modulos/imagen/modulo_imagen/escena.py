@@ -42,25 +42,34 @@ def segmentos_pasamanos(valor):
     Acepta None, un solo segmento (formato anterior) o una lista de segmentos,
     para que las calibraciones antiguas sigan funcionando.
     """
-    if not valor:
+    if not isinstance(valor, (list, tuple)) or not valor:
         return []
-    if len(valor) == 4 and all(isinstance(v, (int, float)) for v in valor):
-        return [list(valor)]
-    return [list(s) for s in valor if s and len(s) == 4]
+    candidatos = [valor] if isinstance(valor[0], (int, float)) else valor
+    return [list(s) for s in candidatos
+            if isinstance(s, (list, tuple)) and len(s) == 4
+            and all(isinstance(v, (int, float)) and math.isfinite(v) for v in s)
+            and tuple(s[:2]) != tuple(s[2:])]
 
 
 def escalar_calibracion(calibracion, ancho, alto):
-    """Copia de la calibracion adaptada a un fotograma de otro tamano."""
-    fx = ancho / calibracion['ancho_ref']
-    fy = alto / calibracion['alto_ref']
+    """Expresa la zona y los segmentos visibles en píxeles del fotograma."""
+    dimensiones = (calibracion.get('ancho_ref'), calibracion.get('alto_ref'))
+    if not all(isinstance(d, (int, float)) and math.isfinite(d) and d > 0 for d in dimensiones):
+        return None
+    fx, fy = ancho / dimensiones[0], alto / dimensiones[1]
     nueva = copy.deepcopy(calibracion)
-    nueva['zona_escalones'] = [[int(round(x * fx)), int(round(y * fy))] for x, y in calibracion['zona_escalones']]
-    segmentos = [[int(round(s[0] * fx)), int(round(s[1] * fy)), int(round(s[2] * fx)), int(round(s[3] * fy))]
-                 for s in segmentos_pasamanos(calibracion.get('pasamanos'))]
+    nueva['zona_escalones'] = [[int(round(x * fx)), int(round(y * fy))]
+                              for x, y in (calibracion.get('zona_escalones') or [])]
+    segmentos = []
+    for x1, y1, x2, y2 in segmentos_pasamanos(calibracion.get('pasamanos')):
+        inicio = (int(round(x1 * fx)), int(round(y1 * fy)))
+        fin = (int(round(x2 * fx)), int(round(y2 * fy)))
+        dentro, inicio, fin = cv2.clipLine((0, 0, ancho, alto), inicio, fin)
+        if dentro and inicio != fin:
+            segmentos.append([*inicio, *fin])
     nueva['pasamanos'] = segmentos or None
-    nueva['ancho_ref'], nueva['alto_ref'] = int(ancho), int(alto)
+    nueva['ancho_ref'], nueva['alto_ref'] = ancho, alto
     return nueva
-
 
 def punto_en_zona(punto, zona):
     """True si el punto (x, y) cae dentro del poligono o sobre su borde."""
@@ -130,15 +139,17 @@ def contar_lineas_escalon(frame, zona):
 
 def bloque_escena(frame, calibracion):
     """Bloque `escena` del contrato para un fotograma."""
-    if calibracion is None:
+    alto, ancho = frame.shape[:2]
+    cal = escalar_calibracion(calibracion, ancho, alto) if calibracion else None
+    if cal is None:
         return {'origen_zona': 'no_disponible', 'zona_escalones': None,
                 'lineas_escalon_detectadas': None, 'pasamanos': None}
-    alto, ancho = frame.shape[:2]
-    cal = escalar_calibracion(calibracion, ancho, alto)
     segmentos = segmentos_pasamanos(cal.get('pasamanos'))
-    return {'origen_zona': 'calibracion_manual',
-            'zona_escalones': cal['zona_escalones'],
-            'lineas_escalon_detectadas': contar_lineas_escalon(frame, cal['zona_escalones']),
+    zona = cal['zona_escalones']
+    zona = zona if len(zona) >= 3 and cv2.contourArea(np.asarray(zona, dtype=np.float32)) > 0 else None
+    return {'origen_zona': 'calibracion_manual' if zona else 'no_disponible',
+            'zona_escalones': zona,
+            'lineas_escalon_detectadas': contar_lineas_escalon(frame, zona) if zona else None,
             # `visible` solo indica que hay pasamanos calibrado. `segmento` es el primero
             # (campo pactado en la version 1.0); `segmentos` trae todos.
             'pasamanos': {'visible': bool(segmentos), 'segmento': segmentos[0] if segmentos else None,

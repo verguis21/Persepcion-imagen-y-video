@@ -5,12 +5,18 @@
     suitcase:'Maleta', bottle:'Botella', cup:'Taza', chair:'Silla'};
   const posturas = {de_pie:'De pie', erguida:'De pie', inclinada:'Inclinada',
     agachada_o_sentada:'Sentada o agachada', horizontal:'Horizontal',
-    no_evaluable:'No evaluable', no_disponible:'Sin clasificación'};
+    no_evaluable:'No se pudo evaluar', no_disponible:'No se pudo evaluar sin clasificador'};
   const reglasPostura = {
     postura_horizontal_posible:'Posible postura horizontal',
     inclinacion_para_revision:'Inclinación para revisión',
     sin_indicio_suficiente:'Sin indicio suficiente',
-    no_evaluable:'No evaluable'
+    no_evaluable:'No se pudo evaluar la pose'
+  };
+  const origenPersona = {
+    yolo: 'Detector global',
+    solo_pose: 'Solo por pose',
+    roi_yolo: 'Detector en recorte',
+    roi_pose: 'Pose en recorte'
   };
   const indicioHorizontal = p => p.postura_reglas_pose === 'postura_horizontal_posible';
   const paraRevision = foto => foto.personas.some(p =>
@@ -20,11 +26,12 @@
   const estadosRelacion = {
     sin_objeto_detectado:'Relación con la mano no evaluable: no se detectó un objeto',
     sin_muneca_evaluable:'Relación con la mano no evaluable: muñeca oculta o con baja confianza',
-    sin_asociacion:'No se encontró una asociación con una muñeca visible'
+    sin_asociacion:'Relación mano–objeto no evaluable: sin proximidad suficiente'
   };
   let shown, chosen = 0, recent, busy = false, recorder, timer, lastFid = '', high = false;
   let retry, epoch = 0, urls = [], triggerPreview, sampleRequest = 0;
   let lastInput, source, pending, periodicTimer, descarga;
+  let versionFuente = 0;
   const segundosCaptura = 10;
   const botonesCaptura = [ui('mark'), ui('mark-live')].filter(Boolean);
   const nombresPeso = {actual:'Peso actual', candidato:'Candidato', general:'Detector general'};
@@ -57,9 +64,23 @@
     }
     if (ui('model')) ui('model').disabled = ocupado;
   }
+  function ocultarRevision() {
+    ui('result').hidden = true;
+    shown = null;
+    const player = ui('recording');
+    if (player && !player.hidden) player.pause();
+  }
   function snapshot(index) {
     chosen = index;
     const f = shown.evidencia.fotogramas[index], views = shown.muestras[index];
+    const resumenOptico = ui('quality-summary');
+    if (resumenOptico) {
+      const calidad = f.calidad || {};
+      const nitidez = calidad.apto_para_detalle === true ? 'Apto para revisar detalles'
+        : calidad.apto_para_detalle === false ? 'Detalle limitado por la calidad del fotograma'
+        : 'Aptitud para detalle no evaluada';
+      resumenOptico.textContent = nitidez + '.';
+    }
     ui('cue').hidden = !paraRevision(f);
     ui('cue').textContent = f.personas.some(indicioHorizontal)
       ? 'Posible postura horizontal. Revisa este fotograma.'
@@ -112,14 +133,13 @@
     }
     const fuentes = ui('person-sources');
     if (fuentes) {
-      const soloPose = f.personas.filter(p => p.origen === 'solo_pose').length;
-      const recorte = f.personas.filter(p => p.origen === 'roi_yolo').length;
-      fuentes.hidden = !(soloPose || recorte);
-      fuentes.textContent = [
-        soloPose ? 'Solo por pose: ' + soloPose : '',
-        recorte ? 'Por detección en recorte: ' + recorte : '',
-        'Cajas del detector global para el tratamiento seleccionado: ' + count(b, 'person')
-      ].filter(Boolean).join(' · ');
+      const porOrigen = new Map();
+      for (const persona of f.personas) {
+        const nombre = origenPersona[persona.origen] || 'Origen sin registrar';
+        porOrigen.set(nombre, (porOrigen.get(nombre) || 0) + 1);
+      }
+      fuentes.hidden = f.personas.length === 0;
+      fuentes.textContent = [...porOrigen].map(([nombre, total]) => nombre + ': ' + total).join(' · ');
     }
     const resumen = ui('treatment-result');
     if (resumen) {
@@ -127,36 +147,53 @@
       const cambiaConteo = [...clases].some(clase => count(a, clase) !== count(b, clase));
       resumen.textContent = cambiaConteo
         ? 'Cambió el número de cajas por clase. Los aciertos requieren etiquetas de referencia.'
-        : 'El recuento de cajas por clase coincide con el original en este fotograma.';
+        : 'Coincide el número de cajas por clase. Su posición y confianza pueden variar.';
     }
     const metrics = [
       ['Luminosidad media',a.medidas.luminosidad,b.medidas.luminosidad],
       ['Contraste (desv. estándar)',a.medidas.contraste,b.medidas.contraste],
-      ['Nitidez (varianza del Laplaciano)',a.medidas.nitidez_laplaciana,b.medidas.nitidez_laplaciana],
+      ['Nitidez (varianza del Laplaciano)',a.medidas.nitidez_laplaciana,b.medidas.nitidez_laplaciana]
+    ];
+    const cajas = [
       ['Cajas de persona · detector global',count(a,'person'),count(b,'person')],
-      ['Cajas de celular · YOLO global',count(a,'cell phone'),count(b,'cell phone')],
+      ['Cajas de celular · detector activo',count(a,'cell phone'),count(b,'cell phone')],
       ['Cajas de mochila · YOLO global',count(a,'backpack'),count(b,'backpack')],
       ['Cajas de botella · YOLO global',count(a,'bottle'),count(b,'bottle')]
     ];
     for (const [clase, nombre] of Object.entries(objetos)) {
       if (['cell phone', 'backpack', 'bottle'].includes(clase)) continue;
       const antes = count(a, clase), despues = count(b, clase);
-      if (antes || despues) metrics.push([nombre + ' · YOLO global', antes, despues]);
+      if (antes || despues) cajas.push([nombre + ' · detector', antes, despues]);
     }
-    const table = document.createElement('table');
-    const head = table.createTHead().insertRow();
-    for (const title of ['Medida','Original',label[mode],'Cambio']) {
-      const th = document.createElement('th'); th.scope = 'col'; th.textContent = title; head.append(th);
-    }
-    const body = table.createTBody();
-    for (const [name,original,treated] of metrics) {
-      const r = body.insertRow();
-      for (const val of [name,original,treated,treated-original]) {
-        r.insertCell().textContent = typeof val === 'number' ? numero.format(val) : val;
+    function tablaComparativa(filas) {
+      const table = document.createElement('table');
+      const head = table.createTHead().insertRow();
+      for (const title of ['Medida','Original',label[mode],'Cambio']) {
+        const th = document.createElement('th'); th.scope = 'col'; th.textContent = title; head.append(th);
       }
+      const body = table.createTBody();
+      for (const [name,original,treated] of filas) {
+        const r = body.insertRow();
+        for (const val of [name,original,treated,treated-original]) {
+          r.insertCell().textContent = typeof val === 'number' ? numero.format(val) : val;
+        }
+      }
+      return table;
     }
-    ui('metrics').replaceChildren(table);
+    ui('metrics').replaceChildren(tablaComparativa(metrics));
+    ui('box-metrics')?.replaceChildren(tablaComparativa(cajas));
+    const escena = ui('scene');
+    if (escena) {
+      const referencia = f.escena?.pasamanos?.visible
+        ? 'Línea celeste: referencia de pasamanos calibrada. La cercanía en la imagen no confirma contacto.'
+        : 'Pasamanos no evaluable: falta una referencia calibrada dentro del fotograma.';
+      const bordes = f.escena?.lineas_escalon_detectadas;
+      escena.textContent = Number.isInteger(bordes)
+        ? referencia + ' Bordes de escalón estimados: ' + bordes + '.'
+        : referencia;
+    }
     ui('personas').replaceChildren();
+    ui('personas').textContent = '';
     for (const [i,p] of f.personas.entries()) {
       const el = document.createElement('p');
       const enMano = (p.objetos_en_mano || []).map(o => {
@@ -168,21 +205,44 @@
       }).join(', ');
       const relacion = enMano ? 'Cerca de la muñeca: ' + enMano : estadosRelacion[p.estado_relacion_mano];
       const regla = reglasPostura[p.postura_reglas_pose] || 'Sin indicio disponible';
-      const postura = posturas[p.postura_clasificador] || 'Sin clasificación';
-      const discrepa = indicioHorizontal(p) &&
-        ['de_pie', 'erguida', 'inclinada', 'agachada_o_sentada'].includes(p.postura_clasificador);
+      const postura = posturas[p.postura_clasificador] || 'No se pudo evaluar';
+      const hayIndicio = indicioHorizontal(p) || p.postura_reglas_pose === 'inclinacion_para_revision';
+      const discrepa = hayIndicio && p.concordancia_posturas === false;
       el.textContent = [
-        'Persona ' + (i+1) + (p.origen === 'solo_pose' ? ' · Solo por pose' : p.origen === 'roi_yolo' ? ' · Detectada en recorte' : ''),
+        'Persona ' + (i+1) + ' · ' + (origenPersona[p.origen] || 'Origen sin registrar'),
         'Geometría de la pose: ' + regla,
         'Clasificador: ' + postura,
-        discrepa ? 'Los resultados discrepan. Revisa la postura.' : '',
-        'Pasamanos: ' + p.contacto_pasamanos,
+        p.contacto_pasamanos === 'si' ? 'Pasamanos: proximidad visual de la muñeca'
+          : p.contacto_pasamanos === 'no' ? 'Pasamanos: muñeca fuera del margen de proximidad'
+          : f.escena?.pasamanos?.visible ? 'Pasamanos no evaluable: muñeca oculta o con baja confianza'
+          : 'Pasamanos no evaluable: sin referencia válida en este fotograma',
         relacion
       ].filter(Boolean).join(' · ');
+      if (discrepa) {
+        const aviso = document.createElement('strong');
+        aviso.className = 'rev-cue';
+        aviso.textContent = 'Discrepancia de postura. Revisa este fotograma.';
+        el.append(' ', aviso);
+      }
       ui('personas').append(el);
     }
-    if (!f.personas.length) ui('personas').textContent = 'Sin personas detectadas en este instante.';
-    ui('detail').textContent = JSON.stringify({segundo_s:f.segundo_s, calidad:f.calidad, restauracion:f.restauracion, escena:f.escena, personas:f.personas, objetos:f.objetos, cajas_tratamiento:b.detecciones},null,2);
+    if (!f.personas.length) ui('personas').textContent = 'Postura no evaluable: sin personas detectadas en este instante.';
+    const relaciones = ui('object-relations');
+    if (relaciones) {
+      relaciones.replaceChildren();
+      for (const o of f.objetos.filter(o => ['cell phone','backpack','bottle'].includes(o.clase))) {
+        const row = document.createElement('p');
+        const estado = o.relacion_persona ?? (o.id_persona_asociada ? 'cerca_de_muneca' : 'no_evaluable');
+        const descripcion = estado === 'junto_al_torso'
+          ? 'Junto al torso. Mano o espalda no evaluable.'
+          : estado === 'cerca_de_muneca'
+            ? 'Cerca de la muñeca de la persona ' + o.id_persona_asociada
+            : 'Relación con persona no evaluable.';
+        row.textContent = (objetos[o.clase] || o.clase) + ' ' + o.id_objeto + ' · ' + descripcion;
+        relaciones.append(row);
+      }
+    }
+    ui('detail').textContent = JSON.stringify({indice:f.indice, segundo_s:f.segundo_s, calidad:f.calidad, restauracion:f.restauracion, escena:f.escena, personas:f.personas, objetos:f.objetos, cajas_tratamiento:b.detecciones},null,2);
     ui('limits').textContent = shown.evidencia.limitaciones.join(' ');
     const selector = ui('time');
     if (selector) {
@@ -198,7 +258,13 @@
     shown = data;
     ui('result').hidden = false;
     const peso = nombresPeso[data.evidencia.clip.modelo_celular];
-    ui('origin').textContent = name + (peso ? ' · Celular: ' + peso : '') + ' · ' + data.evidencia.clip.clip_id + ' · ' + data.evidencia.fotogramas.length + ' instantes · ' + data.evidencia.schema_version;
+    const enlace = data.enlace_video;
+    const origen = enlace.motivo === 'ejemplo' ? 'Muestra preanalizada'
+      : enlace.fuente === 'camara_panel' ? 'Captura de cámara'
+      : enlace.fuente === 'video_local' ? 'Captura del video local'
+      : 'Archivo abierto en Video';
+    ui('origin').textContent = origen + ' · ' + name + ' · ' + data.evidencia.fotogramas.length + ' instantes' +
+      (peso ? ' · Celular: ' + peso : '');
     ui('recording').hidden = !video;
     if (video) ui('recording').src = url(video);
     else { ui('recording').removeAttribute('src'); ui('recording').load(); }
@@ -257,6 +323,8 @@
   }
   async function example() {
     const version = ++sampleRequest;
+    ocultarRevision();
+    say('Cargando el caso de muestra.');
     try {
       const data = window.casoImagen || await (async () => {
         const r = await fetch('/modulos/imagen/static/caso-pasamano.json');
@@ -327,7 +395,10 @@
   }
 
   async function submit(input) {
-    sampleRequest++; busy = true; retry = null; enable();
+    const version = versionFuente;
+    sampleRequest++; busy = true; retry = null;
+    ocultarRevision();
+    enable();
     say('Imagen está midiendo los fotogramas y comparando los tratamientos…');
     const form = new FormData();
     form.set('motivo',input.reason);
@@ -354,11 +425,14 @@
       }
       const r = await fetch('/api/imagen/v1/revision',{method:'POST',body:form});
       const data = await r.json();
+      if (version !== versionFuente || pending || recorder) return;
       if (!r.ok) throw Error(data.error || 'No se pudo analizar el clip.');
       lastInput = input;
-      display(data,input.name,input.file,input.trigger?.blob);
+      display(data,input.name,input.playback || input.file,input.trigger?.blob);
       if (!recorder) say('Análisis terminado en Imagen. Elige un instante en la revisión.');
-    } catch (e) { retry = input; if (!recorder) say(e.message); }
+    } catch (e) {
+      if (version === versionFuente && !recorder && !pending) { retry = input; say(e.message); }
+    }
     finally {
       busy = false;
       const next = pending;
@@ -406,7 +480,7 @@
           say('Clip guardado en esta sesión. Se analizará cuando termine el anterior.');
         } else submit(input);
       };
-      rec.start(); recorder = rec; sampleRequest++; enable();
+      rec.start(); recorder = rec; sampleRequest++; ocultarRevision(); enable();
       say('Grabando hasta ' + segundosCaptura + ' s. Pulsa «Guardar ahora» para finalizar antes.');
       timer = setTimeout(guardar, segundosCaptura * 1000);
     } catch (e) { enable(); say(e.message); }
@@ -427,15 +501,23 @@
       periodicTimer = setInterval(() => capture('periodica'), 15000);
     }
   }
-  function abrirArchivo(file, duracion) {
+  function abrirArchivo(file, duracion, playback) {
     if (!file) return false;
     if (busy || recorder) { say('Espera el análisis o guarda la captura en curso.'); return false; }
     if (duracion > 10.5) { say('El archivo supera 10,5 s. Graba un tramo en Video para enviarlo a Imagen.'); return false; }
-    submit({file,filename:file.name,reason:'archivo',intervalo:ui('interval').value,modelo:ui('model')?.value,name:file.name});
+    submit({file,playback,filename:file.name,reason:'archivo',intervalo:ui('interval').value,modelo:ui('model')?.value,name:file.name});
     return true;
   }
   window.revisionImagen = {
     abrirArchivo,
+    prepararFuente(nombre) {
+      versionFuente++;
+      sampleRequest++;
+      lastInput = retry = pending = null;
+      ocultarRevision();
+      say(nombre + ' seleccionado. Envía el video o graba un tramo para revisarlo.');
+      enable();
+    },
     conectar(stream, videoLocal = false) {
       source = {stream,videoLocal};
       configurarTemporizador();
@@ -483,5 +565,6 @@
     abrirArchivo(file);
   };
   if (window.casoImagen) { ui('live').hidden = true; ui('example').hidden = true; }
-  enable(); example();
+  enable();
+  if (window.casoImagen) example();
 })();

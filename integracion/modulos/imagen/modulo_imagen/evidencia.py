@@ -32,9 +32,8 @@ VALORES_PERMITIDOS = {
 }
 
 # Regla de pose (`_evaluar_postura`) -> clase equivalente del clasificador.
-# La regla no tiene equivalente de `agachada_o_sentada`.
+# Sin indicio no confirma una postura.
 CORRESPONDENCIA_REGLA_CLASIFICADOR = {
-    'sin_indicio_suficiente': 'erguida',
     'inclinacion_para_revision': 'inclinada',
     'postura_horizontal_posible': 'horizontal',
 }
@@ -44,6 +43,7 @@ LIMITACIONES_BASE = (
     'no hay profundidad ni medidas reales en metros.',
     'Es evidencia descriptiva sin interpretación: Imagen no emite veredictos; '
     'la decisión corresponde a Predicción.',
+    'El resumen por clase suma cajas de los fotogramas, sin identificar objetos únicos.',
 )
 
 _CLAVES_CALIDAD_ORIGINAL = ('luminosidad', 'contraste', 'nitidez_laplaciana', 'ruido_mad_estimado')
@@ -161,7 +161,9 @@ def personas_de_dato(dato: dict) -> list[dict]:
 def concordancia_posturas(regla, clasificador):
     """True/False si ambos lados tienen equivalente; None en otro caso."""
     equivalente = CORRESPONDENCIA_REGLA_CLASIFICADOR.get(regla)
-    if equivalente is None or clasificador not in CORRESPONDENCIA_REGLA_CLASIFICADOR.values():
+    if equivalente is None or clasificador not in {
+        'erguida', 'inclinada', 'de_pie', 'agachada_o_sentada', 'horizontal'
+    }:
         return None
     return equivalente == clasificador
 
@@ -195,12 +197,13 @@ def _en_zona(caja, zona):
 
 def construir_fotograma(dato: dict) -> dict:
     """Traduce un `dato` de `analizar_frame` al fotograma del contrato."""
-    from .relaciones import contacto_pasamanos, munecas_visibles, objetos_en_mano
+    from .relaciones import contacto_pasamanos, mochila_solapa_torso, munecas_visibles, objetos_en_mano
     extra = dato.get('evidencia_imagen') or {}
     posturas_clf = extra.get('posturas_clasificador')
-    calibracion = extra.get('calibracion') or {}
-    zona = calibracion.get('zona_escalones')
-    segmento = calibracion.get('pasamanos')
+    escena = extra.get('escena') or {}
+    zona = escena.get('zona_escalones')
+    pasamanos = escena.get('pasamanos') or {}
+    segmento = pasamanos.get('segmentos') or pasamanos.get('segmento')
     objetos = []
     for obj in list(dato.get('celulares') or []) + list(dato.get('otros_objetos') or []):
         caja = _lista(obj.get('bbox'))
@@ -219,10 +222,16 @@ def construir_fotograma(dato: dict) -> dict:
             and p['bbox'][1] <= centro[1] <= p['bbox'][3] for p in crudas)
     # Candidatos de "objeto en mano" por persona; despues cada objeto se queda
     # solo con la persona mas cercana.
+    junto_al_torso = {i for i, objeto in enumerate(objetos) if objeto['clase'] == 'backpack'
+                      and any(mochila_solapa_torso(p, objeto) for p in crudas)}
+    for i, objeto in enumerate(objetos):
+        objeto['relacion_persona'] = 'junto_al_torso' if i in junto_al_torso else 'no_evaluable'
     candidatos = [objetos_en_mano(p, objetos) for p in crudas]
     mejor = {}
     for i, lista in enumerate(candidatos):
         for c in lista:
+            if c['indice_objeto'] in junto_al_torso:
+                continue
             actual = mejor.get(c['indice_objeto'])
             if actual is None or c['distancia_relativa'] < actual[1]:
                 mejor[c['indice_objeto']] = (i, c['distancia_relativa'])
@@ -236,11 +245,12 @@ def construir_fotograma(dato: dict) -> dict:
         pose = p.get('pose') or {}
         en_mano = []
         for c in candidatos[i]:
-            if mejor[c['indice_objeto']][0] != i:
+            if mejor.get(c['indice_objeto'], (None,))[0] != i:
                 continue
             objeto = objetos[c['indice_objeto']]
             objeto['asociado_a_persona'] = p['detection_id']
             objeto['id_persona_asociada'] = i + 1
+            objeto['relacion_persona'] = 'cerca_de_muneca'
             en_mano.append({'id_objeto': objeto['id_objeto'], 'clase': c['clase'],
                             'mano': c['mano'], 'confianza_detector': c['confianza_detector'],
                             'distancia_relativa': c['distancia_relativa']})
@@ -364,7 +374,7 @@ def crear_enriquecedor(*, modelo_postura=None, calibracion=None, modo='adaptativ
 
     Escribe SOLO `dato['evidencia_imagen']`; no toca ninguna otra clave.
     """
-    from .escena import bloque_escena, escalar_calibracion
+    from .escena import bloque_escena
     from .carteles import localizar_cartel
     from .nitidez import bloque_calidad
     from .preprocesamiento import mejorar_imagen
@@ -373,8 +383,6 @@ def crear_enriquecedor(*, modelo_postura=None, calibracion=None, modo='adaptativ
     def enriquecer(original, dato):
         calidad = bloque_calidad(original, umbral_nitidez=umbral_nitidez)
         restaurada, restauracion = restaurar(mejorar_imagen(original, modo=modo)[0], calidad)
-        alto, ancho = original.shape[:2]
-        cal = escalar_calibracion(calibracion, ancho, alto) if calibracion else None
         personas = personas_de_dato(dato)
         if modelo_postura is None:
             posturas = ['no_disponible'] * len(personas)
@@ -390,8 +398,7 @@ def crear_enriquecedor(*, modelo_postura=None, calibracion=None, modo='adaptativ
                 restaurada, dato, bool(restauracion['operaciones']), detector,
                 localizar_cartel(original, referencia_cartel))
                                      if deteccion_doble else None),
-            'escena': bloque_escena(original, cal),
-            'calibracion': cal,
+            'escena': bloque_escena(original, calibracion),
             'posturas_clasificador': posturas,
         }
     return enriquecer

@@ -1,22 +1,38 @@
 # Panel integrado de Video e Imagen
 
-Para la sustentación, descarga [Comparacion_tecnica_Imagen.html](Comparacion_tecnica_Imagen.html) con **Download raw file** y ábrelo en el navegador. La muestra real de cuatro segundos permite elegir un fotograma, comparar tratamientos y descargar las mediciones. En el segundo 2, gamma eleva la luminosidad de 121,22 a 139,43 y el detector devuelve dos cajas de persona en ambas imágenes.
+La pantalla principal tiene **Video** arriba e **Imagen** abajo. Abre un archivo una sola vez en Video o conecta una webcam. Envía el video completo si dura hasta 10,5 s, o usa **Grabar clip** para capturar hasta 10 s y analizar el tramo.
 
-## Ejecutar el panel con cámara
+## Preparar una copia nueva en Windows
 
-1. Descarga o clona esta rama. Con Git y Python 3 disponibles, ejecuta `python preparar_panel.py` desde la raíz.
-2. En Windows, ejecuta `.demo_local\Video-G-G-modelo-v5\instalar.bat`. En Linux o macOS, usa `./instalar.sh` dentro de la misma carpeta.
-3. En Windows, abre [Iniciar_demo_local.cmd](Iniciar_demo_local.cmd). En Linux o macOS, desde el directorio del panel, ejecuta `.venv/bin/python -m backend --host 127.0.0.1 --port 5087 --device cpu --no-audio --no-sr`.
-4. Visita [el panel local](http://127.0.0.1:5087/). **Exposición** abre la comparación de clips. Puedes cargar un archivo y elegir un intervalo de 1 s o 0,2 s. **Video en vivo** reúne la cámara, la zona y las alertas. Para capturar una muestra, conecta allí la cámara y vuelve a **Exposición**.
+Necesitas Git, Python 3.11 o 3.12 de 64 bits y un navegador actual. Usa Edge o Chrome para reproducir un archivo como fuente y grabar desde esa fuente. La webcam es opcional. La instalación inicial requiere Internet para clonar, instalar dependencias y descargar los pesos públicos. La demostración usa CPU y escucha en 127.0.0.1.
 
-El [preparador](preparar_panel.py) obtiene la [revisión de Video usada en la demostración](https://github.com/AndyHHR1/Video-G-G/tree/cc7cffaabd4995a09e7fd3ea2109375eca9e366d) y aplica los archivos de [integración](integracion/). El clasificador SVM admite el modelo del equipo mediante la variable `IMAGEN_MODELO_POSTURA`.
+Desde PowerShell:
 
-El panel agrupa las salidas erguida e inclinada bajo «De pie» y presenta «Sentada o agachada» como segunda postura. La señal horizontal aparece como «Horizontal para revisión». El JSON conserva la salida y la regla de pose por separado. En la demostración se usa el SVM detallado con presentación agrupada porque obtuvo más aciertos que el SVM de dos clases en la misma reserva.
+```powershell
+git clone --branch video_e_imagen_andre --single-branch https://github.com/verguis21/Persepcion-imagen-y-video.git
+cd Persepcion-imagen-y-video
+py -3.11 preparar_panel.py
+cd .demo_local\Video-G-G-modelo-v5
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements\torch-cpu.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements\demo-local.txt
+.\.venv\Scripts\python.exe arrancar_demo.py --preparar-pesos
+.\.venv\Scripts\python.exe arrancar_demo.py
+```
 
-Para probar la exclusión del cartel conocido, define `IMAGEN_CARPETA_CALIBRACIONES` apuntando a la carpeta local de referencias. La carga de archivos admite `cartel_archivo_local.png` o la referencia del laboratorio `cartel_laboratorio.png`. La cámara del panel usa su propia referencia `cartel_camara_panel.png`. El filtro se aplica solo al reconocer el cartel en el fotograma. La revisión del clip indica los descartes e incluye la mejora de calidad y sus contornos.
+Si solo tienes Python 3.12, cambia `py -3.11` por `py -3.12`. Abre [el panel local](http://127.0.0.1:5087/) y deja la terminal abierta. En los arranques siguientes, puedes abrir [Iniciar_demo_local.cmd](Iniciar_demo_local.cmd) desde la raíz del repositorio. Si el puerto está ocupado, ejecuta `arrancar_demo.py --port 5089` y abre el puerto elegido.
 
-La prueba local de `POST /api/imagen/v1/revision` decodificó cinco fotogramas del clip del cartel con la revisión de Video fijada por el preparador. Las cinco cajas del cartel quedaron fuera de la evidencia y se conservaron las siete cajas de persona fuera de esa zona. La respuesta conservó `imagen-evidencia-1.0`. Esta prueba comprobó la carga de un archivo local.
+El [preparador](preparar_panel.py) descarga la revisión fija de Video y aplica los archivos de [integración](integracion/). Si ya preparaste otra versión, conserva esa carpeta y usa `python preparar_panel.py --destino .demo_local/actualizada` para preparar una nueva. Ejecuta la instalación y el arranque desde la carpeta nueva.
 
-También se comprobó el flujo manual del panel con un JPEG extraído de la grabación existente. Se envió el fotograma a `POST /api/frame?overlay=0` y se reutilizaron su identificador, tamaño y cajas normalizadas en `POST /api/imagen/v1/revision`. Video devolvió cuatro cajas para el fotograma. Imagen conservó el identificador de Video, validó la evidencia y registró cinco descartes del cartel en cinco muestras. Las variantes disponibles fueron la original, la adaptativa, CLAHE y gamma. Queda pendiente repetir el recorrido con una cámara física.
+La rama incluye el detector de celular actual, el candidato opcional y el SVM de postura usados en la demostración. Los otros pesos se descargan con el instalador de modelos. La codificación de video usa el FFmpeg incluido en `imageio-ffmpeg`. Para el flujo descrito, el arrancador desactiva Audio y Real-ESRGAN en Video. En Linux y macOS usa el ejecutable `.venv/bin/python` y la instalación de PyTorch que corresponda al sistema en lugar de las rutas de Windows.
 
-[Guía de sustentación](docs/sustentacion-imagen.md) · [Evidencia y comparaciones del caso real](integracion/modulos/imagen/static/caso-pasamano.json) · [Resultados del piloto de Imagen](Video-G-G-dev/informes/imagen_evaluacion.md)
+## Probar el flujo
+
+1. Arriba, pulsa **Abrir video local** y elige un MP4, MOV o WebM. Para probar la otra fuente, pulsa **Conectar webcam** y concede permiso al navegador.
+2. Pulsa **Analizar video en Imagen**, o pulsa **Grabar clip** y luego **Guardar ahora**. En **Opciones para enviar a Imagen** puedes escoger el intervalo de análisis. **Volver a reproducir** reinicia el archivo ya seleccionado.
+3. Abajo, elige un instante. Revisa calidad óptica, comparación de mejora, personas y objetos, pose y postura, y entorno. **Datos y descarga** muestra el JSON del instante y permite descargar el JSON completo del clip.
+4. Para probar el pasamanos y los escalones con cámara, usa **Configurar zona** sobre una vista fija antes de grabar. Los archivos locales necesitan una referencia de su propio encuadre para que el pasamanos sea evaluable. La cercanía en la imagen es un indicio visual.
+
+También puedes abrir [la comparación técnica guardada](Comparacion_tecnica_Imagen.html), que contiene un caso preanalizado. El panel permite abrirlo desde **Ver caso de muestra**. Puedes usar un clip propio para probar la inferencia.
+
+[Guía de sustentación](docs/sustentacion-imagen.md) · [Ejemplo de evidencia](integracion/modulos/imagen/static/caso-pasamano.json)

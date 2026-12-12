@@ -5,7 +5,7 @@ persona: la misma distancia en pixeles es poca para alguien cerca de la camara
 y mucha para alguien lejos.
 
 Limite declarado: la foto es plana. Una mano que pasa por delante del
-pasamanos sin tocarlo cuenta como contacto.
+pasamanos sin tocarlo puede dar una señal de proximidad.
 """
 from __future__ import annotations
 
@@ -14,8 +14,7 @@ import math
 # Indices COCO del esqueleto: 9 = muneca izquierda, 10 = muneca derecha (de la persona).
 MUNECAS = (('izquierda', 9), ('derecha', 10))
 CONFIANZA_MINIMA_PUNTO = 0.5
-# Umbrales PROVISIONALES: se sustituiran por los elegidos con la columna
-# `toca_pasamanos` y `objeto_en_mano` cuando haya fotos etiquetadas.
+# Márgenes geométricos relativos a la altura de la caja de persona.
 UMBRAL_OBJETO_REL = 0.18
 UMBRAL_PASAMANOS_REL = 0.12
 
@@ -54,6 +53,26 @@ def _distancia_punto_segmento(punto, segmento):
     return math.dist(punto, (x1 + t * dx, y1 + t * dy))
 
 
+def mochila_solapa_torso(persona, mochila):
+    """Solo evidencia geométrica: el área del torso y la caja se superponen."""
+    import cv2
+    import numpy as np
+
+    puntos = (persona.get('pose') or {}).get('puntos_corporales') or []
+    caja = mochila.get('bbox') or []
+    indices = (5, 6, 11, 12)
+    if len(caja) != 4 or caja[0] >= caja[2] or caja[1] >= caja[3] or len(puntos) <= max(indices):
+        return False
+    torso = [puntos[i] for i in indices]
+    if any(len(p) < 3 or not all(math.isfinite(v) for v in p[:3])
+           or p[2] < CONFIANZA_MINIMA_PUNTO for p in torso):
+        return False
+    poligono = cv2.convexHull(np.array([p[:2] for p in torso], dtype=np.float32))
+    x1, y1, x2, y2 = caja
+    rectangulo = np.array([(x1, y1), (x2, y1), (x2, y2), (x1, y2)], dtype=np.float32)
+    return len(poligono) >= 3 and cv2.intersectConvexConvex(poligono, rectangulo)[0] > 0
+
+
 def objetos_en_mano(persona, objetos, *, umbral_rel=UMBRAL_OBJETO_REL):
     """Objetos (no personas) cuyo centro esta cerca de una muneca visible."""
     munecas = munecas_visibles(persona)
@@ -75,7 +94,7 @@ def objetos_en_mano(persona, objetos, *, umbral_rel=UMBRAL_OBJETO_REL):
 
 
 def contacto_pasamanos(persona, segmento, *, umbral_rel=UMBRAL_PASAMANOS_REL):
-    """'si', 'no' o 'no_evaluable' segun la muneca mas cercana a CUALQUIER pasamanos.
+    """Estado de proximidad 2D; 'si' indica cercanía visual a un segmento calibrado.
 
     `segmento` puede ser un solo segmento [x1, y1, x2, y2] o una lista de ellos
     (escaleras con baranda central y baranda de pared).

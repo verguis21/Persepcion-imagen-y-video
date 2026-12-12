@@ -1,4 +1,5 @@
 """Revisión de clips en el panel v5. Un análisis de Imagen por vez."""
+from io import BytesIO
 import base64
 import json
 import math
@@ -10,7 +11,7 @@ from uuid import uuid4
 
 import cv2
 import numpy as np
-from flask import current_app, jsonify, request
+from flask import current_app, jsonify, request, send_file
 
 from .rutas import bp, _ANALISIS
 from .modulo_imagen.evidencia import construir_evidencia, crear_enriquecedor, validar_evidencia
@@ -119,7 +120,7 @@ def analizar_muestra(archivo, camara, zona=None, *, intervalo_s=1.0, muestra=Non
         modelo = cargar_modelo(Path(ruta_modelo))
     clip_id = "clip-" + uuid4().hex[:12]
     cal = None
-    if zona and zona.has_stairs:
+    if zona and (zona.has_stairs or zona.has_rails):
         segmentos = [[*a, *b] for linea in zona.pasamanos for a, b in zip(linea, linea[1:])]
         cal = {"ancho_ref": 1, "alto_ref": 1, "zona_escalones": zona.escalera, "pasamanos": segmentos}
     with tempfile.TemporaryDirectory() as tmp:
@@ -192,7 +193,10 @@ def analizar_muestra(archivo, camara, zona=None, *, intervalo_s=1.0, muestra=Non
             evidencia["limitaciones"].append("El archivo de análisis está normalizado a 10 fps.")
         evidencia["limitaciones"].append("Los segundos se cuentan desde el inicio del clip.")
         validar_evidencia(evidencia)
-        for muestra, anotada in zip(muestras, anotadas):
+        for foto, muestra, anotada in zip(evidencia["fotogramas"], muestras, anotadas, strict=True):
+            pasamanos = (foto["escena"] or {}).get("pasamanos") or {}
+            for x1, y1, x2, y2 in pasamanos.get("segmentos", []):
+                cv2.line(anotada, (x1, y1), (x2, y2), (255, 230, 0), 2, cv2.LINE_AA)
             muestra["anotado"] = vista(anotada)
         return evidencia, muestras
 
@@ -254,3 +258,35 @@ def revision():
     finally:
         _ANALISIS.release()
 
+
+@bp.post("/api/imagen/v1/reproduccion")
+def preparar_reproduccion():
+    """Devuelve una copia compatible con el navegador para la vista de Video."""
+    archivo = request.files.get("clip")
+    if archivo is None:
+        return jsonify(error="Selecciona un video."), 400
+    if request.content_length and request.content_length > 18 * 1024 * 1024:
+        return jsonify(error="La conversión local admite archivos de hasta 18 MB."), 413
+    formato = {".mp4": "mov", ".mov": "mov", ".webm": "matroska", ".mkv": "matroska"}.get(
+        Path(archivo.filename or "").suffix.lower()
+    )
+    if formato is None:
+        return jsonify(error="Formato de video no compatible."), 400
+
+    import imageio_ffmpeg
+    with tempfile.TemporaryDirectory() as tmp:
+        entrada = Path(tmp) / "entrada"
+        salida = Path(tmp) / "reproduccion.mp4"
+        archivo.save(entrada)
+        cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-hide_banner", "-loglevel", "error",
+               "-protocol_whitelist", "file,pipe", "-f", formato, "-i", str(entrada),
+               "-map", "0:v:0", "-an", "-t", "60", "-vf",
+               "scale=w='min(960,iw)':h='min(960,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+               "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+               "-maxrate", "1500k", "-bufsize", "3000k", "-movflags", "+faststart", str(salida)]
+        try:
+            subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.PIPE, timeout=35, check=True)
+        except (OSError, subprocess.SubprocessError):
+            return jsonify(error="No se pudo preparar una copia reproducible."), 422
+        return send_file(BytesIO(salida.read_bytes()), mimetype="video/mp4", max_age=0)

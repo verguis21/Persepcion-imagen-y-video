@@ -38,6 +38,11 @@
   .stage { background:#0a0c10; border:1px solid var(--line); border-radius:8px;
            min-height:300px; display:flex; align-items:center; justify-content:center;
            overflow:hidden; padding:6px; }
+  .video-heading{font-size:16px;margin:0 0 10px;text-transform:none;letter-spacing:0}
+  .video-clip-options{margin:8px 0;color:var(--muted);font-size:13px}
+  .video-clip-options summary{cursor:pointer}
+  .video-clip-options label{display:flex;align-items:center;gap:6px}
+  .video-clip-options p{margin:6px 0}
   /* canvas, imagen y video comparten reglas: el canvas del modo cámara se
      quedaba a su tamaño natural porque solo estaba cubierto img/video */
   .stage img, .stage video, .stage canvas {
@@ -212,6 +217,7 @@
     <div class="grid">
       <div>
         <div class="camctl">
+          <h2 class="video-heading">Video · Cámara o archivo local</h2>
           <div class="camctl-actions">
             <button id="bcam">Conectar webcam</button>
             <button type="button" id="bvideo" class="ghost">Abrir video local</button>
@@ -226,7 +232,19 @@
             <button class="ghost camctl-setup" id="bzone" title="Marca sobre la imagen dónde está la escalera y el pasamanos. Las personas fuera de la escalera no generan alertas, solo cuentan los objetos dentro de ella y el pasamanos se comprueba con la línea real.">Configurar zona</button>
           </div>
           <p id="video-source-state" role="status"></p>
-          {% if modules.get('imagen') %}<p id="rev-live-state" role="status"></p>{% endif %}
+          {% if modules.get('imagen') %}
+          <p id="rev-live-state" role="status"></p>
+          <details id="rev-live" class="video-clip-options">
+            <summary>Opciones para enviar a Imagen</summary>
+            <div class="camctl-actions">
+              <label>Captura <select id="rev-auto"><option value="manual">Solo manual</option><option value="riesgo">Al pasar a riesgo alto</option><option value="periodica">Cada 15 s</option></select></label>
+              <label>Intervalo de análisis <select id="rev-interval"><option value="1">1 s</option><option value="0.2">0,2 s</option></select></label>
+              <label>Detector de celular <select id="rev-model"><option value="actual">Peso actual</option><option value="candidato">Candidato</option></select></label>
+              <a id="rev-download-clip" hidden>Descargar captura</a>
+            </div>
+            <p>Graba hasta 10 s o envía el video completo si dura hasta 10,5 s.</p>
+          </details>
+          {% endif %}
           <div class="camctl-groups">
             <fieldset class="cg cg-sens">
               <legend>Detección</legend>
@@ -303,12 +321,9 @@
             </div>
         </div>
         <div class="card" style="margin-top:16px">
-          <h2>Cómo usar la cámara</h2>
+          <h2>De Video a Imagen</h2>
           <div style="font-size:12.5px;color:var(--muted);line-height:1.7">
-            Coloca la cámara fija mirando una escalera y pide a alguien que la recorra.
-            <br><br>
-            La imagen de la izquierda es la que ve el navegador; el modelo corre
-            en el servidor. {% if modules.get('imagen') %}Los clips capturados y los archivos subidos se revisan más abajo.{% endif %}
+            Video muestra la fuente y sus alertas. {% if modules.get('imagen') %}Imagen analiza los fotogramas del clip que envíes o captures.{% endif %}
           </div>
         </div>
       </div>
@@ -831,6 +846,7 @@ async function b64ToBitmap(s) {
 }
 let replay = null;
 let archivoVideo = null;
+let archivoCompatible = null;
 let duracionArchivoVideo;
 let audioEl = null;  // <audio> para playback local del micrófono
 
@@ -868,7 +884,7 @@ $('#bvideo').onclick = () => $('#video-source').click();
 $('#breplay').onclick = () => iniciarVideoLocal();
 const analizarVideo = $('#rev-analyze-video');
 if (analizarVideo) analizarVideo.onclick = () => {
-  if (window.revisionImagen?.abrirArchivo(archivoVideo, duracionArchivoVideo)) {
+  if (window.revisionImagen?.abrirArchivo(archivoVideo, archivoCompatible ? undefined : duracionArchivoVideo, archivoCompatible)) {
     $('#revision-clip').scrollIntoView({block:'start'});
   }
 };
@@ -876,7 +892,9 @@ $('#video-source').onchange = (event) => {
   const file = event.target.files[0];
   event.target.value = '';
   if (!file || cam.on) return;
+  window.revisionImagen?.prepararFuente('Video local');
   archivoVideo = file;
+  archivoCompatible = null;
   duracionArchivoVideo = undefined;
   $('#breplay').hidden = false;
   if (analizarVideo) analizarVideo.hidden = false;
@@ -891,7 +909,7 @@ async function iniciarVideoLocal() {
     estado.textContent = 'Para reproducir como fuente de Video, usa un navegador compatible. Puedes analizar el archivo directamente en Imagen.';
     return;
   }
-  const source = {video, url: URL.createObjectURL(archivoVideo), file: archivoVideo};
+  const source = {video, url: URL.createObjectURL(archivoCompatible || archivoVideo), file: archivoVideo};
   replay = source;
   cam.on = true;
   $('#bcam').disabled = true;
@@ -917,10 +935,27 @@ async function iniciarVideoLocal() {
     duracionArchivoVideo = video.duration;
     estado.textContent = source.file.name +
       (Number.isFinite(video.duration) ? ' · ' + video.duration.toFixed(1) + ' s' : '') +
+      (archivoCompatible ? ' · Vista compatible de hasta 60 s.' : '') +
       ' · Graba un tramo o analiza el archivo completo en Imagen.';
     await iniciarVista(video);
   } catch {
     if (replay !== source) return;
+    if (!archivoCompatible && source.file.size <= 18 * 1024 * 1024) {
+      estado.textContent = 'Preparando una copia compatible para reproducir en Video.';
+      try {
+        const datos = new FormData();
+        datos.set('clip', source.file, source.file.name);
+        const respuesta = await fetch('/api/imagen/v1/reproduccion', {method:'POST', body:datos});
+        if (!respuesta.ok) throw Error('Conversión no disponible.');
+        const copia = await respuesta.blob();
+        if (replay !== source) return;
+        archivoCompatible = copia;
+        stopCam();
+        return iniciarVideoLocal();
+      } catch {
+        if (replay !== source) return;
+      }
+    }
     stopCam();
     estado.textContent = 'El navegador no pudo reproducir ' + source.file.name +
       '. Prueba «Analizar video en Imagen» si el clip dura hasta 10,5 s.';
@@ -1083,6 +1118,7 @@ async function iniciarVista(videoLocal = null) {
                    'ocupada por otra aplicación (Zoom, Teams,OBS).');
   }
 
+  if (!videoLocal) window.revisionImagen?.prepararFuente('Cámara');
   window.revisionImagen?.conectar(cam.stream, Boolean(videoLocal));
   $('#bstop').disabled = false;
 

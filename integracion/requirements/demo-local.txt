@@ -1,0 +1,4 @@
+-r base.txt
+scikit-learn==1.9.1
+scikit-image==0.26.0
+joblib==1.6.0

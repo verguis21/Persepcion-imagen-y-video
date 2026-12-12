@@ -38,16 +38,11 @@ def _asociar_telefono(cel, personas):
 def _evaluar_postura(pose):
     """Indicio visual, nunca confirmacion de accidente."""
     angulo = pose.get('inclinacion_torso')
-    caja = pose.get('bbox') or []
-    if len(caja) != 4:
+    if angulo is None or len(pose.get('bbox') or []) != 4:
         return 'no_evaluable'
-    ancho = max(0., float(caja[2]) - float(caja[0]))
-    alto = max(1., float(caja[3]) - float(caja[1]))
-    # La proporcion de la caja es una pista, no una verificacion de caida.
-    horizontal = ancho / alto >= 1.15
-    if (angulo is not None and angulo >= 55) or horizontal:
+    if angulo >= 55:
         return 'postura_horizontal_posible'
-    if angulo is not None and angulo >= 35:
+    if angulo >= 35:
         return 'inclinacion_para_revision'
     return 'sin_indicio_suficiente'
 
@@ -101,9 +96,9 @@ def analizar_frame(frame, *, modo='adaptativo', zona_cartel=None):
                 falsos_positivos.append({'clase': 'cartel', 'bbox': caja, 'motivo': 'referencia_visual'})
             return True
 
-        imagen_pose, poses = analizar_postura(procesada, excluir_caja=excluir_pose)
+        imagen_pose, poses = analizar_postura(procesada, excluir_caja=excluir_pose, dibujar_cajas=False)
     else:
-        imagen_pose, poses = analizar_postura(procesada)
+        imagen_pose, poses = analizar_postura(procesada, dibujar_cajas=False)
     t_pose = time.perf_counter()
     personas = []
     usados = set()

@@ -6,10 +6,10 @@ cd /d "%~dp0.demo_local\Video-G-G-modelo-v5" || (
   exit /b 1
 )
 if not exist ".venv\Scripts\python.exe" (
-  echo Ejecuta primero instalar.bat dentro de la carpeta del panel.
+  echo Crea el entorno .venv e instala los requisitos segun el README.
   pause
   exit /b 1
 )
 echo Panel de la demostracion: http://127.0.0.1:5087/
-".venv\Scripts\python.exe" -m backend --host 127.0.0.1 --port 5087 --device cpu --no-audio --no-sr
+".venv\Scripts\python.exe" arrancar_demo.py --port 5087
 if errorlevel 1 pause

@@ -32,7 +32,7 @@ def calcular_inclinacion(puntos):
     return round(angulo, 2)
 
 
-def analizar_postura(frame, *, excluir_caja=None):
+def analizar_postura(frame, *, excluir_caja=None, dibujar_cajas=True):
     resultados = modelo_pose().predict(
         frame, device=dispositivo(),
         conf=0.35,
@@ -44,7 +44,7 @@ def analizar_postura(frame, *, excluir_caja=None):
         conservar = [i for i, caja in enumerate(resultado.boxes.xyxy.cpu().tolist())
                      if not excluir_caja(caja)]
         resultado = resultado[conservar]
-    imagen_anotada = resultado.plot()
+    imagen_anotada = resultado.plot(boxes=dibujar_cajas)
     personas = []
 
     if resultado.keypoints is not None:
