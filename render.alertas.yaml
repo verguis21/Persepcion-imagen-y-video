@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: escaleras-alertas-piloto
+    runtime: python
+    plan: free
+    region: virginia
+    buildCommand: pip install -r web_alertas/requirements.txt
+    startCommand: gunicorn --bind 0.0.0.0:$PORT 'web_alertas.app:crear_app()'
+    healthCheckPath: /salud
+    envVars:
+      - key: ALERTAS_SESSION_KEY
+        generateValue: true
+      - key: ALERTAS_CLAVE_REVISION
+        generateValue: true
+      - key: ALERTAS_TOKEN_CAMARA
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: escaleras-alertas-piloto-db
+          property: connectionString
+
+databases:
+  - name: escaleras-alertas-piloto-db
+    plan: free
+    region: virginia
+    postgresMajorVersion: "17"
+    ipAllowList: []

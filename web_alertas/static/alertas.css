@@ -1,0 +1,56 @@
+:root { color-scheme: light; font-family: system-ui, sans-serif; background: #eff3f4; color: #142b33; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+.contenedor { width: min(1120px, calc(100% - 36px)); margin: auto; }
+.barra { background: #12353c; color: white; }
+.cabecera, .titulo, .subtitulo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cabecera { min-height: 64px; }
+.cabecera button { color: white; border-color: #9ac0c4; }
+.navegacion { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 20px 0 16px; }
+.navegacion a { color: #145855; padding: 5px 0; text-underline-offset: 4px; }
+.navegacion a[aria-current] { font-weight: 700; text-decoration-thickness: 2px; }
+.titulo { margin: 32px 0 20px; }
+h1, h2, p { margin: 0 0 10px; }
+h1 { font-size: clamp(1.8rem, 6vw, 2.65rem); line-height: 1.08; letter-spacing: -.035em; }
+h2 { font-size: 1.12rem; }
+.titulo p, .evidencia p, .acceso p { color: #415b61; }
+.conexion { white-space: nowrap; font-size: .84rem; }
+.columnas { display: grid; grid-template-columns: minmax(235px, 1fr) minmax(0, 2fr); gap: 18px; align-items: start; padding-bottom: 24px; }
+.tarjeta { padding: 20px; border: 1px solid #d1dedf; border-radius: 14px; background: white; }
+.acceso { padding-top: 70px; max-width: 430px; }
+.acceso button { margin-top: 16px; width: 100%; }
+label { display: block; font-weight: 650; margin: 12px 0 5px; font-size: .9rem; }
+input, select, button { font: inherit; }
+input, select { width: 100%; min-height: 42px; padding: 7px 10px; border: 1px solid #a4b7bb; border-radius: 7px; background: white; }
+button { cursor: pointer; min-height: 40px; border-radius: 7px; padding: 7px 13px; background: #00625d; color: white; border: 1px solid #00625d; font-weight: 650; }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #bd7200; outline-offset: 2px; }
+.secundario { background: transparent; color: #12353c; border-color: #a4b7bb; }
+ul { list-style: none; padding: 0; margin-bottom: 0; }
+li + li { margin-top: 6px; }
+.evento { width: 100%; text-align: left; background: #f5f8f8; border-color: #e0e8e8; color: #142b33; }
+.evento small { display: block; color: #415b61; font-weight: normal; padding-top: 4px; }
+.evento[aria-current="true"] { background: #e4f3ed; border-color: #4e927c; }
+.insignia, .prueba, .aviso { padding: 6px 10px; border-radius: 7px; background: #fff0ca; color: #684300 !important; }
+.insignia { font-size: .8rem; white-space: nowrap; }
+.insignia[data-estado="confirmada"] { background: #e4f3ed; color: #174b3d !important; }
+.insignia[data-estado="descartada"] { background: #e9eff0; color: #29454c !important; }
+#fotograma { width: 100%; max-height: 55vh; min-height: 110px; object-fit: contain; background: #e2ebed; border-radius: 8px; }
+.acciones { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.error { color: #9d2525 !important; margin-top: 10px; }
+.carga-clip { margin-bottom: 18px; }
+.carga-clip summary { cursor: pointer; font-weight: 700; }
+.carga-clip form { margin-top: 12px; }
+.campos-clip { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+#estado-clip { margin-top: 12px; }
+.video-resultado { display: block; width: 100%; max-height: 52vh; background: #122b32; border-radius: 8px; }
+#revision-propia { margin-top: 16px; }
+.fotogramas-clip { display: flex; overflow-x: auto; gap: 8px; padding: 4px; }
+.fotogramas-clip button { flex: 0 0 124px; text-align: left; color: #142b33; background: #f5f8f8; border-color: #c0cecf; padding: 5px; font-size: .83rem; }
+.fotogramas-clip button[data-indicio] { background: #fff0ca; border-color: #bd7200; }
+.fotogramas-clip button[aria-current="true"] { outline: 2px solid #00625d; outline-offset: 1px; }
+.fotogramas-clip img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #122b32; border-radius: 4px; margin-bottom: 4px; }
+.fotogramas-clip small { display: block; font-weight: normal; }
+@media (max-width: 680px) { .campos-clip { grid-template-columns: 1fr; } }
+@media (max-width: 680px) { .columnas { grid-template-columns: 1fr; } .titulo { align-items: start; } .bandeja ul { max-height: 245px; overflow: auto; } }

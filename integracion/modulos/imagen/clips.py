@@ -1,5 +1,7 @@
 """Revisión de clips en el panel v5. Un análisis de Imagen por vez."""
 import base64
+from datetime import datetime, timezone
+import hashlib
 import json
 import math
 import os
@@ -66,6 +68,56 @@ def intervalo_revision(valor):
     if valor not in intervalos:
         raise ValueError("El intervalo de revisión debe ser 1 s o 0,2 s.")
     return intervalos[valor]
+
+
+def fotograma_para_alerta(fotogramas):
+    """Propone un indicio si la posición horizontal se repite en la misma región."""
+    from .modulo_imagen.evidencia import _iou
+
+    anterior = []
+    for indice, cuadro in enumerate(fotogramas):
+        horizontales = [p['bbox'] for p in cuadro['personas'] if p.get('bbox')
+                        and p.get('postura_reglas_pose') == 'postura_horizontal_posible']
+        if any(_iou(a, b) >= .30 for a in anterior for b in horizontales):
+            return indice
+        anterior = horizontales
+    return None
+
+
+def encolar_alerta_clip(archivo, evidencia, muestras):
+    cola = os.environ.get("ALERTAS_COLA_LOCAL")
+    if not cola:
+        return None
+    fotogramas = evidencia["fotogramas"]
+    indice = fotograma_para_alerta(fotogramas)
+    if indice is None:
+        return {"estado": "sin_indicio"}
+
+    from puente_alertas import encolar, id_evento
+    import numpy as np
+
+    jpg = base64.b64decode(muestras[indice]["anotado"].split(",", 1)[1])
+    imagen = cv2.imdecode(np.frombuffer(jpg, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if imagen is None:
+        raise ValueError("No se pudo recuperar la evidencia del clip")
+    alto, ancho = imagen.shape[:2]
+    mini = cv2.resize(imagen, (max(1, ancho // 7), max(1, alto // 7)), interpolation=cv2.INTER_AREA)
+    imagen = cv2.resize(mini, (ancho, alto), interpolation=cv2.INTER_NEAREST)
+    ok, jpg = cv2.imencode(".jpg", imagen, [cv2.IMWRITE_JPEG_QUALITY, 80])
+    if not ok:
+        raise ValueError("No se pudo preparar el fotograma para la bandeja")
+    archivo.stream.seek(0)
+    huella = hashlib.sha256()
+    for bloque in iter(lambda: archivo.stream.read(1024 * 1024), b""):
+        huella.update(bloque)
+    camara = os.environ.get("ALERTAS_CAMARA", "Cámara 1")
+    identificador = id_evento(camara, "clip", huella.hexdigest())
+    segundo = fotogramas[indice]["segundo_s"]
+    encolar(cola, {"id": identificador, "camara": camara,
+                   "ubicacion": os.environ.get("ALERTAS_UBICACION", "Escalera 1"),
+                   "motivo": f"Indicio en clip · {segundo:.2f} s", "severidad": "media",
+                   "ocurrio": datetime.now(timezone.utc).isoformat(), "origen": "video"}, jpg.tobytes())
+    return {"estado": "encolada", "id": identificador, "segundo_s": segundo}
 
 
 def analizar_muestra(archivo, camara, zona=None, *, intervalo_s=1.0):
@@ -172,9 +224,16 @@ def revision():
             zona = current_app.extensions["escaleras"].inferencer.engine.zone
         evidencia, muestras = analizar_muestra(archivo, "archivo_local" if disparo is None else "camara_panel",
                                               zona, intervalo_s=intervalo)
+        aviso = None
+        if motivo == "archivo":
+            try:
+                aviso = encolar_alerta_clip(archivo, evidencia, muestras)
+            except Exception:
+                current_app.logger.exception("No se pudo encolar la evidencia del clip")
+                aviso = {"estado": "error"}
         return jsonify(evidencia=evidencia, muestras=muestras, enlace_video={
             "motivo": motivo, "disparo": disparo, "intervalo_s": intervalo,
-            "clip_id": evidencia["clip"]["clip_id"]})
+            "clip_id": evidencia["clip"]["clip_id"], "alerta_web": aviso})
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
     except Exception:

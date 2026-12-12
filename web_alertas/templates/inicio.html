@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alertas de escaleras</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='alertas.css') }}">
+  {% if csrf %}
+  <script src="{{ url_for('static', filename='alertas.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='analizar_clip.js') }}" type="module"></script>
+  {% endif %}
+</head>
+<body>
+  <header class="barra">
+    <div class="contenedor cabecera">
+      <strong>Vigilancia de escaleras</strong>
+      {% if csrf %}
+      <form action="{{ url_for('salir') }}" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="secundario" type="submit">Cerrar sesión</button>
+      </form>
+      {% endif %}
+    </div>
+  </header>
+  {% if csrf %}
+  <main class="contenedor" id="panel" data-csrf="{{ csrf }}">
+    <nav class="navegacion" aria-label="Áreas del proyecto">
+      <a href="{{ url_for('inicio') }}" aria-current="page">Alertas</a>
+      <a href="#carga-clip">Analizar un clip</a>
+      <a href="{{ url_for('revision_integrada') }}">Revisión por etapas</a>
+    </nav>
+    <div class="titulo">
+      <div><h1>Alertas</h1><p>Revisa la evidencia y registra el resultado.</p></div>
+      <p id="conexion" class="conexion" role="status">Conectando…</p>
+    </div>
+    <details class="tarjeta carga-clip" id="carga-clip">
+      <summary>Analizar un clip</summary>
+      <form id="analizar-clip">
+        <p>El navegador analiza los primeros 10,5 s. Si el video es incompatible, el servidor prepara una copia temporal. Un indicio repetido envía una imagen pixelada a la bandeja.</p>
+        <div class="campos-clip">
+          <label>Archivo de video<input name="video" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" required></label>
+          <label>Ubicación de la grabación<input name="ubicacion" type="text" maxlength="160" placeholder="Ej. Escalera 1, segundo piso" required></label>
+          <button type="submit">Analizar y avisar</button>
+        </div>
+        <p id="estado-clip" role="status"></p>
+        <video id="video-clip" class="video-resultado" playsinline muted preload="auto" hidden></video>
+        <section id="revision-propia" aria-labelledby="titulo-fotogramas" hidden>
+          <h2 id="titulo-fotogramas">Fotogramas analizados</h2>
+          <p id="conteo-clip"></p>
+          <div id="fotogramas-clip" class="fotogramas-clip" aria-label="Selecciona un fotograma para saltar a ese segundo"></div>
+        </section>
+      </form>
+    </details>
+    <p id="aviso" class="aviso" role="status" hidden></p>
+    <div class="columnas">
+      <section class="tarjeta bandeja" aria-label="Bandeja de alertas">
+        <div class="subtitulo"><h2>Bandeja</h2><span id="cantidad"></span></div>
+        <label for="filtro">Estado</label>
+        <select id="filtro">
+          <option value="todas">Todos los estados</option><option value="pendiente">Pendientes</option>
+          <option value="confirmada">Confirmadas</option><option value="descartada">Descartadas</option>
+        </select>
+        <ul id="lista"></ul>
+      </section>
+      <section class="tarjeta evidencia" aria-label="Detalle de alerta" aria-live="polite">
+        <p id="vacio">Selecciona una alerta para ver el fotograma.</p>
+        <div id="detalle" hidden>
+          <div class="subtitulo"><h2 id="motivo"></h2><span id="estado" class="insignia"></span></div>
+          <p id="ubicacion"></p>
+          <p id="fecha"></p>
+          <p id="prueba" class="prueba" hidden>Alerta simulada para comprobar el panel.</p>
+          <img id="fotograma" alt="Fotograma de evidencia de la alerta">
+          <div id="acciones" class="acciones">
+            <button type="button" data-estado="confirmada">Confirmar evento</button>
+            <button type="button" data-estado="descartada" class="secundario">Descartar</button>
+          </div>
+          <p id="resultado" role="status"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+  {% else %}
+  <main class="acceso contenedor">
+    <form method="post" class="tarjeta">
+      <h1>Revisión de alertas</h1>
+      <p>Ingresa la clave del piloto para revisar los eventos y sus fotogramas.</p>
+      <label for="clave">Clave de revisión</label>
+      <input id="clave" name="clave" type="password" maxlength="256" autocomplete="current-password" required>
+      {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+      <button type="submit">Entrar</button>
+    </form>
+  </main>
+  {% endif %}
+</body>
+</html>

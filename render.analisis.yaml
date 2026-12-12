@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: escaleras-analisis-clips
+    region: virginia
+    runtime: docker
+    dockerfilePath: ./deploy/analisis.Dockerfile
+    plan: standard
+    healthCheckPath: /salud
+    disk:
+      name: cola-alertas
+      mountPath: /datos
+      sizeGB: 1
+    envVars:
+      - key: PANEL_TOKEN
+        generateValue: true
+      - key: ALERTAS_TOKEN_CAMARA
+        sync: false
+      - key: ALERTAS_DESTINO
+        value: https://escaleras-alertas-piloto.onrender.com

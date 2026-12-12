@@ -23,6 +23,10 @@
 .clip-original { margin-top: 8px; color: var(--muted); font-size: 13px; }
 .clip-original summary { cursor: pointer; margin-bottom: 8px; }
 .vistas-comparacion { margin: 16px 0 8px; }
+.visor { position: relative; }
+.visor img { position: absolute; inset: 0; display: block; }
+.visor img.enfocada { right: auto; bottom: auto; object-fit: fill; }
+#encuadre-persona { margin-inline-start: auto; }
 #estado-procesamiento { min-height: 1.4em; margin: 9px 0 0; }
 button:focus-visible, summary:focus-visible, .muestras:focus-visible { outline: 2px solid var(--turquesa); outline-offset: 2px; }
 @media(max-width: 600px) {
@@ -31,3 +35,19 @@ button:focus-visible, summary:focus-visible, .muestras:focus-visible { outline: 
   .linea-ayuda span { display: block; }
   .linea-ayuda span + span { margin-top: 4px; }
 }
+
+.flujo-imagen { margin: 18px 0; }
+#selector-vista { align-items: center; }
+#selector-vista [data-etapa] { flex: 1 1 auto; font-size: 13px; min-height: 40px; }
+.area-revision { display: grid; grid-template-columns: minmax(0,1.8fr) minmax(0,1fr); gap: 14px; align-items: start; }
+.imagenes-revision:has(#panel-comparacion[hidden]) { grid-template-columns: minmax(0,1fr); }
+.imagenes-revision .panel { min-width: 0; padding: 12px; }
+.imagenes-revision .visor { height: clamp(220px, 27vw, 390px); }
+#etapa-detalle { min-width: 0; }
+#etapa-detalle .lista-datos strong { text-align: right; font-family: inherit; }
+#etapa-detalle .senales { margin-top: 12px; }
+.ampliacion { margin-top: 12px; }
+.ampliacion > summary { cursor: pointer; font-weight: 650; }
+.ampliacion .detalles { min-height: auto; }
+@media(max-width: 960px) { .area-revision { grid-template-columns: minmax(0,1fr); } }
+@media(max-width: 600px) { #encuadre-persona { margin-inline-start: 0; } }

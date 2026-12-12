@@ -4,12 +4,27 @@ from ultralytics import YOLO
 
 # Modelo preentrenado para detectar objetos
 modelo = YOLO("yolo11n.pt")
+_modelo_celular = None
+_umbral_celular = 0.45
+
+
+def configurar_modelo_celular(pesos):
+    global _modelo_celular
+    especialista = YOLO(str(pesos))
+    if list(especialista.names.values()) != ["cell phone"]:
+        raise ValueError("Los pesos del especialista deben tener solo la clase cell phone.")
+    _modelo_celular = especialista
+
 
 def detectar_imagen(frame):
+    clases = {}
+    if _modelo_celular is not None:
+        clases["classes"] = [idx for idx, nombre in modelo.names.items() if nombre != "cell phone"]
     resultados = modelo.predict(
         source=frame,
         conf=0.35,
-        verbose=False
+        verbose=False,
+        **clases
     )
 
     imagen_anotada = resultados[0].plot()
@@ -28,6 +43,24 @@ def detectar_imagen(frame):
                 "confianza": round(confianza, 3),
                 "bbox": [round(x, 2) for x in coordenadas]
             })
+
+    if _modelo_celular is not None:
+        resultado_celular = _modelo_celular.predict(
+            source=frame, imgsz=640, conf=_umbral_celular, verbose=False
+        )[0]
+        for caja in resultado_celular.boxes:
+            coordenadas = caja.xyxy[0].tolist()
+            confianza = float(caja.conf[0])
+            detecciones.append({
+                "clase": "cell phone",
+                "confianza": round(confianza, 3),
+                "bbox": [round(x, 2) for x in coordenadas]
+            })
+            x1, y1, x2, y2 = map(int, coordenadas)
+            color = (0, 200, 255)
+            cv2.rectangle(imagen_anotada, (x1, y1), (x2, y2), color, 2)
+            cv2.putText(imagen_anotada, f"cell phone {confianza:.2f}", (x1, max(15, y1-5)),
+                        cv2.FONT_HERSHEY_SIMPLEX, .5, color, 1, cv2.LINE_AA)
 
     return imagen_anotada, detecciones
 
@@ -69,6 +102,8 @@ def buscar_celulares_en_manos(frame, personas, *, confianza_minima=0.23, max_rec
     Limitamos recortes y evitamos cambios de coordenadas. No garantiza reconocer
     celulares pequeños, borrosos u ocultos; aumenta cómputo y falsos positivos.
     """
+    if _modelo_celular is not None:
+        return []
     nombres = modelo.names
     pares = nombres.items() if isinstance(nombres, dict) else enumerate(nombres)
     id_cel = next((int(k) for k, n in pares if n == 'cell phone'), None)

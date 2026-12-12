@@ -6,6 +6,12 @@ Para la sustentación, descarga [Comparacion_tecnica_Imagen.html](Comparacion_te
 
 El lote del 10 de diciembre incluye los candidatos de mochila, botella y celular. El informe muestra las curvas por época, los parámetros del ajuste y los resultados con videos reservados. [Ver el entrenamiento y sus métricas](Video-G-G-dev/informes/entrenamiento_objetos_2026-12-10/README.md)
 
+## Bandeja web de alertas
+
+El piloto web permite recibir un evento, abrir su fotograma y registrar la revisión. [Ejecutar y desplegar la bandeja](web_alertas/README.md)
+
+Para analizar clips desde otras computadoras, el servidor de análisis cuenta con una configuración independiente. [Despliegue de análisis web](docs/despliegue-analisis-web.md)
+
 ## Ejecutar el panel con cámara
 
 1. Descarga o clona esta rama. Con Git y Python 3 disponibles, ejecuta `python preparar_panel.py` desde la raíz.
