@@ -12,16 +12,21 @@ from pathlib import Path
 import re
 import secrets
 import sqlite3
+from subprocess import CalledProcessError, TimeoutExpired
+from threading import BoundedSemaphore
 
 from flask import Flask, Response, abort, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from jinja2 import ChoiceLoader, FileSystemLoader, PrefixLoader
 from PIL import Image, UnidentifiedImageError
+
+from .compatibilidad import FORMATOS, LIMITE_CLIP, normalizar_clip
 
 
 ESTADOS = {"pendiente", "confirmada", "descartada"}
 METADATOS = "id, camara, ubicacion, motivo, severidad, ocurrio, recibido, origen, estado, revisado"
 LIMITE_IMAGEN = 1_000_000
 MODULO_IMAGEN = Path(__file__).resolve().parents[1] / "integracion/modulos/imagen"
+CONVERSIONES = BoundedSemaphore(1)
 
 
 def ahora():
@@ -127,6 +132,31 @@ def crear_app(config=None):
         if nombre not in {"revision.css", "revision.js", "caso-pasamano.json"}:
             abort(404)
         return send_from_directory(MODULO_IMAGEN / "static", nombre)
+
+    @app.post("/api/v1/clips/compatible")
+    def clip_compatible():
+        exigir_revision()
+        if not coincide(request.headers.get("X-CSRF-Token", ""), session["csrf"]):
+            abort(403)
+        request.max_content_length = LIMITE_CLIP + 65536
+        request.max_form_parts = 2
+        archivo = request.files.get("clip")
+        formato = FORMATOS.get(Path(archivo.filename or "").suffix.lower()) if archivo else None
+        if not formato:
+            return {"error": "Selecciona un MP4, MOV o WebM."}, 400
+        if not CONVERSIONES.acquire(blocking=False):
+            return {"error": "Hay otro clip en conversión. Reintenta en unos segundos."}, 503
+        try:
+            datos = archivo.read(LIMITE_CLIP + 1)
+            if not 0 < len(datos) <= LIMITE_CLIP:
+                return {"error": "El video debe pesar como máximo 18 MB."}, 413
+            return Response(normalizar_clip(datos, formato), mimetype="video/mp4")
+        except (CalledProcessError, ValueError):
+            return {"error": "No se pudo convertir el video. Comprueba que el archivo se reproduzca fuera del panel."}, 422
+        except (OSError, TimeoutExpired):
+            return {"error": "La conversión tardó demasiado o no está disponible. Reinténtalo."}, 503
+        finally:
+            CONVERSIONES.release()
 
     @app.post("/salir")
     def salir():

@@ -1,5 +1,8 @@
 import base64
+from io import BytesIO
+import subprocess
 
+import imageio_ffmpeg
 import pytest
 
 from web_alertas.app import crear_app
@@ -91,3 +94,19 @@ def test_revision_completa_y_su_caso_requieren_sesion(cliente):
     caso = cliente.get(archivo).json
     assert len(caso["evidencia"]["fotogramas"]) == len(caso["muestras"]) == 4
     assert cliente.get("/modulos/imagen/static/otro.json").status_code == 404
+
+
+def test_convierte_mp4v_a_mp4_h264_con_sesion(cliente, tmp_path):
+    ruta = "/api/v1/clips/compatible"
+    assert cliente.post(ruta).status_code == 401
+    headers = ingresar(cliente)
+    assert cliente.post(ruta).status_code == 403
+    clip = tmp_path / "prueba.mp4"
+    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i",
+                    "color=c=blue:s=64x64:r=8:d=1", "-c:v", "mpeg4", str(clip)], check=True, timeout=20)
+    assert b"mp4v" in clip.read_bytes()
+    r = cliente.post(ruta, data={"clip": (BytesIO(clip.read_bytes()), "prueba.mp4")}, headers=headers)
+    assert r.status_code == 200 and r.mimetype == "video/mp4"
+    assert b"avc1" in r.data and r.headers["Cache-Control"] == "no-store"
+    invalido = cliente.post(ruta, data={"clip": (BytesIO(b"sin video"), "malo.mp4")}, headers=headers)
+    assert invalido.status_code == 422

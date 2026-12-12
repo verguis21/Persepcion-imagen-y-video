@@ -13,7 +13,7 @@ function esperar(evento, accion) {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => terminar(new Error('El navegador tardó demasiado en leer el video.')), 12000);
     const listo = () => terminar();
-    const error = () => terminar(new Error('El navegador no pudo decodificar este video. Prueba con un MP4.'));
+    const error = () => terminar(new Error('El navegador no pudo reproducir el video.'));
     function terminar(fallo) {
       clearTimeout(timeout);
       video.removeEventListener(evento, listo);
@@ -25,6 +25,21 @@ function esperar(evento, accion) {
     video.addEventListener('error', error, {once: true});
     accion();
   });
+}
+
+async function convertir(archivo) {
+  const datos = new FormData();
+  datos.append('clip', archivo, archivo.name);
+  const r = await fetch('/api/v1/clips/compatible', {
+    method: 'POST', body: datos,
+    headers: {'X-CSRF-Token': document.querySelector('#panel').dataset.csrf},
+    signal: AbortSignal.timeout(70000)
+  });
+  if (!r.ok) {
+    const respuesta = await r.json().catch(() => ({}));
+    throw new Error(respuesta.error || `No se pudo preparar la copia compatible (${r.status}).`);
+  }
+  return r.blob();
 }
 
 function posturaHorizontal(puntos, ancho, alto) {
@@ -78,21 +93,30 @@ formulario.addEventListener('submit', async (evento) => {
     return;
   }
   const boton = formulario.querySelector('button');
-  const url = URL.createObjectURL(archivo);
+  let url = URL.createObjectURL(archivo);
   let detector;
   boton.disabled = true;
   try {
     estado.textContent = 'Preparando el video y el modelo de postura…';
-    await esperar('loadeddata', () => { video.src = url; });
-    if (!Number.isFinite(video.duration) || video.duration > 10.5 || video.duration < pasoS) {
-      throw new Error('Selecciona un clip de entre 0,25 y 10,5 segundos.');
+    try {
+      await esperar('loadeddata', () => { video.src = url; });
+    } catch {
+      estado.textContent = 'Preparando una copia compatible del video…';
+      const copia = await convertir(archivo);
+      URL.revokeObjectURL(url);
+      url = URL.createObjectURL(copia);
+      await esperar('loadeddata', () => { video.src = url; });
     }
+    if (!Number.isFinite(video.duration) || video.duration < pasoS) {
+      throw new Error('Selecciona un video reproducible de al menos 0,25 segundos.');
+    }
+    const fin = Math.min(video.duration, 10.5);
     const {FilesetResolver, PoseLandmarker} = await import(`${paquete}/vision_bundle.mjs`);
     detector = await PoseLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(`${paquete}/wasm`), {
       baseOptions: {modelAssetPath: modelo, delegate: 'CPU'}, runningMode: 'VIDEO', numPoses: 1
     });
     let anterior;
-    for (let segundo = 0; segundo < video.duration; segundo += pasoS) {
+    for (let segundo = 0; segundo < fin; segundo += pasoS) {
       estado.textContent = `Analizando ${segundo.toFixed(2)} s…`;
       if (video.currentTime !== segundo) await esperar('seeked', () => { video.currentTime = segundo; });
       const caja = posturaHorizontal(detector.detectForVideo(video, segundo * 1000).landmarks[0],
