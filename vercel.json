@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "outputDirectory": "public",
+  "outputDirectory": "deploy/vercel/public",
   "rewrites": [
     { "source": "/", "destination": "https://escaleras-alertas-piloto.onrender.com/" },
     { "source": "/:ruta*", "destination": "https://escaleras-alertas-piloto.onrender.com/:ruta*" }
