@@ -96,6 +96,22 @@ def _referencia_cartel(camara_id):
     return cargar_referencia_cartel(camara_id, carpeta)
 
 
+def _configurar_evidencia_visual(metadatos, modo, referencia_cartel):
+    from .modulo_imagen.clasificador_postura import cargar_modelo
+    from .modulo_imagen.escena import CARPETA_CALIBRACION, cargar_calibracion
+    from .modulo_imagen.evidencia import crear_enriquecedor
+
+    ruta = current_app.config.get('IMAGEN_MODELO_POSTURA')
+    modelo = cargar_modelo(ruta) if ruta is not None else cargar_modelo()
+    carpeta = current_app.config.get('IMAGEN_CARPETA_CALIBRACIONES', CARPETA_CALIBRACION)
+    return crear_enriquecedor(
+        modelo_postura=modelo,
+        calibracion=cargar_calibracion(metadatos['camara_id'], carpeta),
+        modo=modo,
+        referencia_cartel=referencia_cartel,
+    )
+
+
 @integracion_bp.get('/api/imagen/v1/salud')
 def salud():
     return jsonify({'estado': 'ok', 'schema_version': VERSION,
@@ -124,9 +140,13 @@ def recibir_fotograma():
         # Import diferido: el healthcheck funciona incluso sin cargar YOLO.
         from .modulo_imagen.analisis_tiempo_real import analizar_frame
         from .modulo_imagen.carteles import localizar_cartel
-        zona = localizar_cartel(frame, _referencia_cartel(metadatos['camara_id']))
+        referencia = _referencia_cartel(metadatos['camara_id'])
+        zona = localizar_cartel(frame, referencia)
         filtro = {'zona_cartel': zona} if zona else {}
         datos, anotada = analizar_frame(frame, modo=modo, **filtro)
+        if request.form.get('incluir_evidencia_visual') == '1':
+            enriquecer = _configurar_evidencia_visual(metadatos, modo, referencia)
+            enriquecer(frame, datos)
         from .modulo_imagen.senalizacion import agregar_senales
         agregar_senales(datos)
         respuesta = {
@@ -194,6 +214,8 @@ def recibir_clip():
             referencia = _referencia_cartel(metadatos['camara_id'])
             if referencia is not None:
                 opciones_vistas['referencia_cartel'] = referencia
+            if request.form.get('incluir_evidencia_visual') == '1':
+                opciones_vistas['enriquecer'] = _configurar_evidencia_visual(metadatos, modo, referencia)
             resultado, _ = analizar_clip(
                 ruta, modo=modo, intervalo_s=intervalo,
                 guardar_en=carpeta if incluir_muestras else None,

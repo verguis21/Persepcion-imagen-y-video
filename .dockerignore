@@ -1,0 +1,6 @@
+**
+!preparar_panel.py
+!integracion/
+!integracion/**
+!deploy/
+!deploy/analisis.Dockerfile
