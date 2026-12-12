@@ -1,0 +1,204 @@
+"""Bandeja web para recibir y revisar alertas del equipo de cámara."""
+
+import base64
+import binascii
+from contextlib import closing, contextmanager
+from datetime import datetime, timezone
+from hmac import compare_digest
+from io import BytesIO
+import os
+from pathlib import Path
+import re
+import secrets
+import sqlite3
+
+from flask import Flask, Response, abort, jsonify, redirect, render_template, request, session, url_for
+from PIL import Image, UnidentifiedImageError
+
+
+ESTADOS = {"pendiente", "confirmada", "descartada"}
+METADATOS = "id, camara, ubicacion, motivo, severidad, ocurrio, recibido, origen, estado, revisado"
+LIMITE_IMAGEN = 1_000_000
+
+
+def ahora():
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def coincide(valor, esperado):
+    return compare_digest(valor.encode(), esperado.encode())
+
+
+def crear_app(config=None):
+    app = Flask(__name__)
+    app.config.from_mapping(
+        SECRET_KEY=os.environ.get("ALERTAS_SESSION_KEY"),
+        CLAVE_REVISION=os.environ.get("ALERTAS_CLAVE_REVISION"),
+        TOKEN_CAMARA=os.environ.get("ALERTAS_TOKEN_CAMARA"),
+        DATABASE_URL=os.environ.get("DATABASE_URL"),
+        SQLITE_PATH=os.environ.get("ALERTAS_SQLITE_PATH", ".alertas-local/eventos.sqlite3"),
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Strict",
+        SESSION_COOKIE_SECURE=os.environ.get("RENDER") == "true",
+        MAX_CONTENT_LENGTH=1_400_000,
+    )
+    app.config.update(config or {})
+    for clave in ("SECRET_KEY", "CLAVE_REVISION", "TOKEN_CAMARA"):
+        if len(app.config.get(clave) or "") < 24:
+            raise RuntimeError(f"Configura {clave} con un secreto de al menos 24 caracteres")
+
+    postgres = app.config["DATABASE_URL"]
+    if postgres:
+        import psycopg
+        from psycopg.rows import dict_row
+    else:
+        Path(app.config["SQLITE_PATH"]).parent.mkdir(parents=True, exist_ok=True)
+
+    @contextmanager
+    def base():
+        if postgres:
+            with psycopg.connect(postgres, row_factory=dict_row, connect_timeout=5) as db:
+                yield db
+        else:
+            with closing(sqlite3.connect(app.config["SQLITE_PATH"])) as db, db:
+                db.row_factory = sqlite3.Row
+                yield db
+
+    def consultar(db, sql, valores=()):
+        return db.execute(sql.replace("?", "%s") if postgres else sql, valores)
+
+    with base() as db:
+        db.execute(f"""CREATE TABLE IF NOT EXISTS alertas (
+            id TEXT PRIMARY KEY, camara TEXT NOT NULL, ubicacion TEXT NOT NULL,
+            motivo TEXT NOT NULL, severidad TEXT NOT NULL, ocurrio TEXT NOT NULL,
+            recibido TEXT NOT NULL, origen TEXT NOT NULL, estado TEXT NOT NULL,
+            revisado TEXT, imagen {'BYTEA' if postgres else 'BLOB'} NOT NULL
+        )""")
+        db.execute("CREATE INDEX IF NOT EXISTS alertas_recibido ON alertas (recibido DESC)")
+
+    @app.after_request
+    def proteccion(respuesta):
+        respuesta.headers["X-Content-Type-Options"] = "nosniff"
+        respuesta.headers["X-Frame-Options"] = "DENY"
+        respuesta.headers["Referrer-Policy"] = "no-referrer"
+        respuesta.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; form-action 'self'"
+        respuesta.headers["Cache-Control"] = "no-store"
+        return respuesta
+
+    @app.get("/salud")
+    def salud():
+        with base() as db:
+            db.execute("SELECT 1 FROM alertas LIMIT 1").fetchone()
+        return {"estado": "disponible"}
+
+    @app.route("/", methods=["GET", "POST"])
+    def inicio():
+        error = None
+        if request.method == "POST":
+            if coincide(request.form.get("clave", ""), app.config["CLAVE_REVISION"]):
+                session.clear()
+                session["csrf"] = secrets.token_urlsafe(32)
+                return redirect(url_for("inicio"), code=303)
+            error = "La clave de revisión es incorrecta."
+        return render_template("inicio.html", csrf=session.get("csrf"), error=error), 401 if error else 200
+
+    def exigir_revision():
+        if "csrf" not in session:
+            abort(401)
+
+    @app.post("/salir")
+    def salir():
+        exigir_revision()
+        if not coincide(request.form.get("csrf", ""), session["csrf"]):
+            abort(403)
+        session.clear()
+        return redirect(url_for("inicio"), code=303)
+
+    @app.get("/api/v1/alertas")
+    def listar():
+        exigir_revision()
+        with base() as db:
+            filas = db.execute(f"SELECT {METADATOS} FROM alertas ORDER BY recibido DESC, id DESC LIMIT 100").fetchall()
+        return jsonify(alertas=[dict(fila) for fila in filas])
+
+    @app.get("/api/v1/alertas/<evento>/imagen")
+    def imagen(evento):
+        exigir_revision()
+        with base() as db:
+            fila = consultar(db, "SELECT imagen FROM alertas WHERE id = ?", (evento,)).fetchone()
+        if fila is None:
+            abort(404)
+        return Response(bytes(fila["imagen"]), mimetype="image/jpeg")
+
+    @app.post("/api/v1/alertas/<evento>/revision")
+    def revisar(evento):
+        exigir_revision()
+        if not coincide(request.headers.get("X-CSRF-Token", ""), session["csrf"]):
+            abort(403)
+        cuerpo = request.get_json(silent=True)
+        estado = cuerpo.get("estado") if isinstance(cuerpo, dict) else None
+        if not isinstance(estado, str) or estado not in ESTADOS - {"pendiente"}:
+            return {"error": "Selecciona confirmar o descartar"}, 400
+        with base() as db:
+            cambio = consultar(db, "UPDATE alertas SET estado = ?, revisado = ? WHERE id = ? AND estado = 'pendiente'",
+                               (estado, ahora(), evento))
+            if not cambio.rowcount:
+                fila = consultar(db, "SELECT estado FROM alertas WHERE id = ?", (evento,)).fetchone()
+                if fila is None:
+                    abort(404)
+                if fila["estado"] != estado:
+                    return {"error": "El evento ya fue revisado"}, 409
+        return {"estado": estado}
+
+    @app.post("/api/v1/alertas")
+    def recibir():
+        if not coincide(request.headers.get("Authorization", ""), "Bearer " + app.config["TOKEN_CAMARA"]):
+            abort(401)
+        cuerpo = request.get_json(silent=True)
+        try:
+            evento, evidencia = validar_evento(cuerpo)
+        except ValueError as error:
+            return {"error": str(error)}, 400
+        columnas = "id, camara, ubicacion, motivo, severidad, ocurrio, origen, recibido, estado, imagen"
+        with base() as db:
+            insercion = consultar(db, f"INSERT INTO alertas ({columnas}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                                      "ON CONFLICT (id) DO NOTHING", (*evento, ahora(), "pendiente", evidencia))
+            creado = bool(insercion.rowcount)
+        return {"id": evento[0], "creado": creado}, 201 if creado else 200
+
+    return app
+
+
+def validar_evento(cuerpo):
+    campos = {"id": 100, "camara": 100, "ubicacion": 160, "motivo": 160,
+              "severidad": 10, "ocurrio": 40, "origen": 10}
+    if not isinstance(cuerpo, dict):
+        raise ValueError("Envía un objeto JSON")
+    valores = {}
+    for clave, limite in campos.items():
+        valor = cuerpo.get(clave)
+        if not isinstance(valor, str) or not 0 < len(valor.strip()) <= limite or "\x00" in valor:
+            raise ValueError(f"Campo inválido: {clave}")
+        valores[clave] = valor.strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", valores["id"]):
+        raise ValueError("Identificador inválido")
+    if valores["origen"] not in {"video", "prueba"} or valores["severidad"] not in {"alta", "media"}:
+        raise ValueError("Origen o severidad inválidos")
+    try:
+        fecha = datetime.fromisoformat(valores["ocurrio"])
+        if fecha.tzinfo is None:
+            raise ValueError
+        valores["ocurrio"] = fecha.astimezone(timezone.utc).isoformat(timespec="milliseconds")
+    except (ValueError, OverflowError) as error:
+        raise ValueError("La fecha debe incluir la zona horaria") from error
+    try:
+        evidencia = base64.b64decode(cuerpo.get("imagen_jpeg", ""), validate=True)
+        if not evidencia or len(evidencia) > LIMITE_IMAGEN:
+            raise ValueError
+        with Image.open(BytesIO(evidencia), formats=["JPEG"]) as imagen:
+            if imagen.width * imagen.height > 4_000_000:
+                raise ValueError
+            imagen.load()
+    except (ValueError, TypeError, binascii.Error, UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
+        raise ValueError("Se requiere una imagen JPEG de hasta 1 MB y 4 megapíxeles") from error
+    return tuple(valores.values()), evidencia

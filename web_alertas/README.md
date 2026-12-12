@@ -1,0 +1,28 @@
+# Bandeja web de alertas
+
+La PC de la cámara sigue ejecutando el panel integrado. Esta bandeja recibe una alerta con identificador, cámara, ubicación, hora, severidad y un JPEG. El operador abre la evidencia y registra si confirma o descarta el evento. Mientras la bandeja está abierta, avisa de las nuevas alertas que recibe.
+
+## Ejecutar en local
+
+Desde la raíz del repositorio, instala las dependencias de `web_alertas/requirements.txt` en un entorno Python. Configura tres secretos independientes de al menos 24 caracteres en `ALERTAS_SESSION_KEY`, `ALERTAS_CLAVE_REVISION` y `ALERTAS_TOKEN_CAMARA`. Ejecuta:
+
+```powershell
+python -m flask --app web_alertas.app:crear_app run --host 127.0.0.1 --port 5092
+```
+
+En otra terminal, configura el mismo `ALERTAS_TOKEN_CAMARA` y ejecuta:
+
+```powershell
+python -m web_alertas.enviar http://127.0.0.1:5092 --demo
+```
+
+Abre el panel en `http://127.0.0.1:5092` con la clave de revisión. El evento etiquetado como **simulado** incluye un JPEG generado para la prueba. Para enviar una alerta de Video con evidencia autorizada, usa `--evento ID --panel http://127.0.0.1:5087 --camara "Cámara 1" --ubicacion "Escalera 1"`. Si el panel local requiere `PANEL_TOKEN`, configúralo solo en la terminal del emisor.
+
+## Despliegue en Render
+
+- Build: `pip install -r web_alertas/requirements.txt`
+- Inicio: `gunicorn --bind 0.0.0.0:$PORT 'web_alertas.app:crear_app()'`
+- Salud: `/salud`
+- Variables: los tres secretos anteriores y `DATABASE_URL` con la conexión interna del Postgres del servicio. En local, sin `DATABASE_URL`, se guarda en SQLite bajo `.alertas-local/`.
+
+El piloto usa acceso compartido para revisión y conserva el JPEG en la base de datos. Para operación continua falta acceso individual, políticas de retención, envío automático desde la PC y notificaciones con el navegador cerrado. La app móvil y la asignación al guardia se integrarán después sobre el identificador de alerta existente.
