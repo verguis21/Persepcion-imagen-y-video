@@ -36,4 +36,10 @@ li + li { margin-top: 6px; }
 #fotograma { width: 100%; max-height: 55vh; min-height: 110px; object-fit: contain; background: #e2ebed; border-radius: 8px; }
 .acciones { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
 .error { color: #9d2525 !important; margin-top: 10px; }
+.carga-clip { margin-bottom: 18px; }
+.carga-clip summary { cursor: pointer; font-weight: 700; }
+.carga-clip form { margin-top: 12px; }
+.campos-clip { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+#estado-clip { margin-top: 12px; }
+@media (max-width: 680px) { .campos-clip { grid-template-columns: 1fr; } }
 @media (max-width: 680px) { .columnas { grid-template-columns: 1fr; } .titulo { align-items: start; } .bandeja ul { max-height: 245px; overflow: auto; } }

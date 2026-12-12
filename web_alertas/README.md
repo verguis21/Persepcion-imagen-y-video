@@ -2,6 +2,10 @@
 
 La PC de la cámara sigue ejecutando el panel integrado. Esta bandeja recibe una alerta con identificador, cámara, ubicación, hora, severidad y un JPEG. El operador abre la evidencia y registra si confirma o descarta el evento. Mientras la bandeja está abierta, avisa de las nuevas alertas que recibe.
 
+## Analizar un clip desde cualquier equipo
+
+En la bandeja publicada, inicia sesión y abre **Analizar un clip**. Indica dónde se grabó y elige un video de hasta 10,5 segundos y 18 MB. El navegador ejecuta MediaPipe Pose Landmarker y conserva el video en el equipo que lo abrió. Cuando la misma región muestra una postura horizontal en dos cuadros consecutivos, se registra un indicio y se envía solo el fotograma pixelado. Puedes reintentar con el mismo clip y ubicación sin duplicar el evento. Esta revisión de postura es independiente de los resultados del motor completo de Video e Imagen. [Modelo web de MediaPipe](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker?tab=Web)
+
 ## Ejecutar en local
 
 Desde la raíz del repositorio, instala las dependencias de `web_alertas/requirements.txt` en un entorno Python. Configura tres secretos independientes de al menos 24 caracteres en `ALERTAS_SESSION_KEY`, `ALERTAS_CLAVE_REVISION` y `ALERTAS_TOKEN_CAMARA`. Ejecuta:

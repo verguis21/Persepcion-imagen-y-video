@@ -4,6 +4,7 @@ import base64
 import binascii
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
+from hashlib import sha256
 from hmac import compare_digest
 from io import BytesIO
 import os
@@ -81,7 +82,11 @@ def crear_app(config=None):
         respuesta.headers["X-Content-Type-Options"] = "nosniff"
         respuesta.headers["X-Frame-Options"] = "DENY"
         respuesta.headers["Referrer-Policy"] = "no-referrer"
-        respuesta.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; form-action 'self'"
+        respuesta.headers["Content-Security-Policy"] = (
+            "default-src 'self'; frame-ancestors 'none'; form-action 'self'; media-src 'self' blob:; "
+            "img-src 'self' data:; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; "
+            "worker-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com"
+        )
         respuesta.headers["Cache-Control"] = "no-store"
         return respuesta
 
@@ -154,7 +159,28 @@ def crear_app(config=None):
     def recibir():
         if not coincide(request.headers.get("Authorization", ""), "Bearer " + app.config["TOKEN_CAMARA"]):
             abort(401)
-        cuerpo = request.get_json(silent=True)
+        return guardar_evento(request.get_json(silent=True))
+
+    @app.post("/api/v1/alertas/clip")
+    def recibir_clip():
+        exigir_revision()
+        if not coincide(request.headers.get("X-CSRF-Token", ""), session["csrf"]):
+            abort(403)
+        dato = request.get_json(silent=True)
+        if not isinstance(dato, dict):
+            return {"error": "Envía los datos del clip"}, 400
+        huella, segundo, ubicacion = (dato.get(k) for k in ("huella", "segundo", "ubicacion"))
+        if not isinstance(huella, str) or not re.fullmatch(r"[0-9a-f]{64}", huella):
+            return {"error": "Identificador de clip inválido"}, 400
+        if type(segundo) not in (int, float) or not 0 <= segundo <= 10.5 or not isinstance(ubicacion, str):
+            return {"error": "Segundo o ubicación del clip inválidos"}, 400
+        id_clip = sha256(f"{huella}/{ubicacion.strip()}".encode()).hexdigest()
+        return guardar_evento({"id": "clip-web-" + id_clip, "camara": "Archivo analizado en navegador",
+                               "ubicacion": ubicacion, "motivo": f"Indicio de postura horizontal · {segundo:.2f} s",
+                               "severidad": "media", "ocurrio": ahora(), "origen": "clip",
+                               "imagen_jpeg": dato.get("imagen_jpeg")})
+
+    def guardar_evento(cuerpo):
         try:
             evento, evidencia = validar_evento(cuerpo)
         except ValueError as error:
@@ -182,7 +208,7 @@ def validar_evento(cuerpo):
         valores[clave] = valor.strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]+", valores["id"]):
         raise ValueError("Identificador inválido")
-    if valores["origen"] not in {"video", "prueba"} or valores["severidad"] not in {"alta", "media"}:
+    if valores["origen"] not in {"video", "prueba", "clip"} or valores["severidad"] not in {"alta", "media"}:
         raise ValueError("Origen o severidad inválidos")
     try:
         fecha = datetime.fromisoformat(valores["ocurrio"])

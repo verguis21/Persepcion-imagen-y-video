@@ -62,3 +62,18 @@ def test_rechaza_evidencia_invalida_y_fecha_sin_zona(cliente):
     assert cliente.post("/api/v1/alertas", json={**evento(), "ocurrio": "2026-12-11T13:20:00"}, headers=INGESTA).status_code == 400
     ingresar(cliente)
     assert cliente.get("/api/v1/alertas").json == {"alertas": []}
+
+
+def test_indicio_del_navegador_requiere_sesion_y_es_idempotente(cliente):
+    ruta = "/api/v1/alertas/clip"
+    dato = {"huella": "a" * 64, "segundo": 2.25, "ubicacion": "Escalera 2",
+            "imagen_jpeg": evento()["imagen_jpeg"]}
+    assert cliente.post(ruta, json=dato).status_code == 401
+    headers = ingresar(cliente)
+    assert cliente.post(ruta, json=dato).status_code == 403
+    primero = cliente.post(ruta, json=dato, headers=headers)
+    repetido = cliente.post(ruta, json=dato, headers=headers)
+    assert primero.status_code == 201 and repetido.status_code == 200
+    assert primero.json["id"] == repetido.json["id"]
+    [fila] = cliente.get("/api/v1/alertas").json["alertas"]
+    assert fila["origen"] == "clip" and "2.25 s" in fila["motivo"]

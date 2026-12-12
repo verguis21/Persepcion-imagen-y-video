@@ -1,5 +1,7 @@
 # Análisis de clips desde el navegador
 
+El [piloto gratuito](../web_alertas/README.md#analizar-un-clip-desde-cualquier-equipo) usa el navegador del operador para ejecutar el modelo de postura. La configuración que sigue corresponde al motor completo en un servidor dedicado.
+
 La bandeja ya publicada recibe la alerta y la foto. El nuevo servicio ejecuta los modelos en un servidor aparte. El operador inicia sesión, abre **Imagen · Revisión de clips** y sube un MP4, MOV o WebM. Si el análisis encuentra postura horizontal repetida en la misma región, guarda el segundo y encola una imagen para revisión en la bandeja. El servidor procesa una carga de clips a la vez.
 
 ## Publicar el servicio de análisis
